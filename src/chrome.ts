@@ -122,12 +122,13 @@ export function isReturningEditor(): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Top edit bar:  [ status ] [ transient actions ] ........ [ Texts ] [ ↓ ] [ ↑ ] [ ⚙ ] [ ? ] [ × ]
-// ↓ pulls from GitHub, ↑ pushes (publishes); both only in browser mode.
+// Top edit bar:  [ status ] [ transient actions ] ........ [ Texts ] [ ↓ ] [ ↑ ] [ ⤓ ] [ ⚙ ] [ ? ] [ × ]
+// ↓ pulls from GitHub, ↑ pushes (publishes); both only in browser mode. ⤓ downloads the built site as a .zip.
 // ---------------------------------------------------------------------------
 export const barActions = {
   onPull: () => {},
   onPublish: () => {},
+  onDownloadSite: () => {},
   onTexts: () => {},
   onSettings: () => {},
 }
@@ -166,11 +167,12 @@ export function ensureBar(): HTMLElement {
   const texts = button('Texts', 'cms-texts', () => barActions.onTexts())
   const pull = button('↓', 'cms-pull cms-icon', () => barActions.onPull(), 'Pull: get the latest changes from GitHub')
   const publish = button('↑', 'cms-publish cms-icon cms-primary', () => barActions.onPublish(), 'Push: publish your changes to GitHub')
+  const site = button('⤓', 'cms-download-site cms-icon', () => barActions.onDownloadSite(), 'Download the site: the built pages (unpublished edits included) plus static/ from GitHub, as a .zip')
   const gear = button('⚙', 'cms-gear cms-icon', () => barActions.onSettings(), 'GitHub settings')
   const help = button('?', 'cms-help cms-icon', showAbout, 'About cmsfree')
   const done = button('×', 'cms-done cms-icon', exitEditMode, 'Exit edit mode')
-  for (const b of [texts, pull, publish, gear]) b.style.display = 'none'
-  bar.append(msg, actions, spacer, texts, pull, publish, gear, help, done)
+  for (const b of [texts, pull, publish, site, gear]) b.style.display = 'none'
+  bar.append(msg, actions, spacer, texts, pull, publish, site, gear, help, done)
   document.body.prepend(bar)
   document.body.style.paddingTop = `${BAR_HEIGHT}px` // push the page down below the fixed bar
   return bar
@@ -186,7 +188,7 @@ export function setStatus(message: string, ...actions: BarAction[]): void {
 }
 
 // `publish` shows or hides both ↓ and ↑ (browser mode only). `remoteChanged` highlights ↓.
-export function setButtons(b: { texts?: boolean; publish?: boolean; publishEnabled?: boolean; gear?: boolean; remoteChanged?: boolean }): void {
+export function setButtons(b: { texts?: boolean; publish?: boolean; publishEnabled?: boolean; download?: boolean; gear?: boolean; remoteChanged?: boolean }): void {
   const bar = ensureBar()
   const set = (sel: string, show: boolean | undefined) => {
     if (show !== undefined) (bar.querySelector(sel) as HTMLElement).style.display = show ? '' : 'none'
@@ -194,6 +196,7 @@ export function setButtons(b: { texts?: boolean; publish?: boolean; publishEnabl
   set('.cms-texts', b.texts)
   set('.cms-pull', b.publish)
   set('.cms-publish', b.publish)
+  set('.cms-download-site', b.download)
   set('.cms-gear', b.gear)
   if (b.publishEnabled !== undefined) (bar.querySelector('.cms-publish') as HTMLButtonElement).disabled = !b.publishEnabled
   if (b.remoteChanged !== undefined) bar.querySelector('.cms-pull')!.classList.toggle('cms-alert', b.remoteChanged)

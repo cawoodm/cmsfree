@@ -15,7 +15,7 @@ export async function buildSite(siteDir, outDir = path.join(siteDir, 'dist')) {
     // The shared setup is TypeScript: bundle it for Node first.
     const mod = path.join(tmp, 'site.mjs')
     await build({ entryPoints: [path.join(repoRoot, 'src/eleventy/site.ts')], bundle: true, platform: 'node', format: 'esm', outfile: mod, logLevel: 'error' })
-    const { configureSite, isEleventyPath } = await import(pathToFileURL(mod).href)
+    const { configureSite, isSitePath } = await import(pathToFileURL(mod).href)
     const { Eleventy } = await import('@11ty/eleventy')
 
     const files = {}
@@ -24,7 +24,7 @@ export async function buildSite(siteDir, outDir = path.join(siteDir, 'dist')) {
         const rel = dir ? `${dir}/${e.name}` : e.name
         if (e.isDirectory()) {
           if (!['static', 'dist', 'node_modules', '.git'].includes(rel)) walk(rel)
-        } else if (isEleventyPath(rel)) files[rel] = readFileSync(path.join(siteDir, rel), 'utf8')
+        } else if (isSitePath(rel)) files[rel] = readFileSync(path.join(siteDir, rel), 'utf8')
       }
     }
     walk('')

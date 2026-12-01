@@ -1,8 +1,8 @@
 # cmsfree ✎
 
-**A tiny CMS with no backend.** Edit your static site in the browser. Your edits are plain Markdown files which you publish to GitHub; the site's own build renders (e.g. with Hugo) and deploys them.
+**A tiny CMS with no backend.** Edit your static site in the browser. Your edits are plain Markdown files which you publish to GitHub; the site's own build (Eleventy) renders and deploys them.
 
-Add `?edit` to any page and a dormant script (`cms.js`) wakes up, loads the site's content files and turns the live page into an editor. Without `?edit` it does nothing.
+Add `?edit` to any page and a dormant script (`cms.js`) wakes up, loads the site's source files, renders the whole site in the browser and turns the live page into an editor, so every edit shows at once. Without `?edit` it does nothing.
 
 ![Edit mode: the edit bar and a pencil on each block](docs/screen1.png)
 
@@ -12,25 +12,25 @@ Add `?edit` to any page and a dormant script (`cms.js`) wakes up, loads the site
 
 CMSFree just writes markdown files to your github when you publish. What you do with that is up to you but you would typically have a github action which builds and publishes your HTML site.
 
-Hugo is a neat way of converting (building) that content to a website. Under `samples/` you will see 2 examples of plain [Hugo](https://gohugo.io) sites. We ships three small partials that mark the editable output and make it work.
+The site is an [Eleventy](https://www.11ty.dev/) site in the cmsfree format: Liquid layouts, Markdown pages and blocks, JSON data and `i18n/*.yaml` strings. The format is described in [docs/ELEVENTY.md](docs/ELEVENTY.md); `samples/` has four examples, and `scripts/build-11ty.mjs` builds a site for deployment.
 
 ## Setup
 
-Add cms.js to your site and setup placeholders as described in our samples. Then open your site with `?edit` and click the config icon to link your github repo where your content will live:
+Copy `dist/cms.js` and `dist/cms-engine.js` into your site's `static/`, load `cms.js` from your layout (see the samples). Then open your site with `?edit` and click the config icon to link your github repo where your content will live:
 
 ![GitHub Settings](docs/settings.png)
 
 ```
 your-site/
-  hugo.toml
-  layouts/home.html                  page template
-  layouts/_partials/cms-*.html       cmsfree partials (hugo/layouts/_partials/)
-  content/blocks/NAME.md             Markdown blocks (NAME.<lang>.md in other languages)
+  cmsfree.json                       site settings (languages, defaultLang)
+  layouts/*.liquid                   layouts
+  content/**/*.md                    pages, and blocks in content/blocks/NAME.md (NAME.<lang>.md in other languages)
+  data/NAME.json                     global data
   i18n/<lang>.yaml                   short strings
-  static/cms.js                      the cmsfree editor (this repo's dist/cms.js)
+  static/cms.js, static/cms-engine.js   the cmsfree editor (this repo's dist/)
 ```
 
-See [docs/FORMAT.md](docs/FORMAT.md) for the format and the edit markers.
+See [docs/ELEVENTY.md](docs/ELEVENTY.md) for the format, the templates and the edit markers.
 
 ## Storage
 
@@ -39,16 +39,19 @@ While you are editing, your content is stored in the browser (OPFS) and synced w
 ## Try the example
 
 ```bash
-npm install                  # Hugo (0.147+) must be on the PATH
-npm run dev                  # renders both examples, serves samples/example-site at http://localhost:5173/
-npm run dev:multilingual     # serves samples/example-site-multilingual (/en/, /de/)
+npm install
+npm run build                # dist/cms.js + dist/cms-engine.js
+npm run dev                  # builds the samples, serves samples/example-site at http://localhost:5173/
+npm run dev:multilingual     # samples/example-site-multilingual (/en/, /de/)
+npm run dev:blog             # samples/blog (pages, posts)
+npm run dev:unfolding        # samples/unfolding
 ```
 
-Open **http://localhost:5173/?edit** (multilingual: **/en/?edit**) and enter a GitHub repo in the settings: for example owner `cawoodm`, repository `cmsfree`, Site folder `samples/example-site` (no token needed to pull a public repo; pushing needs one with write access).
+Open **http://localhost:5173/?edit** (multilingual: **/en/?edit**). The dev server hands the sample's files to the editor, so no GitHub is needed. To use GitHub instead, enter a repo in the settings: for example owner `cawoodm`, repository `cmsfree`, Site folder `samples/example-site` (no token needed to pull a public repo; pushing needs one with write access).
 
 ```bash
-npm run build          # bundle the editor -> dist/cms.js (copy it to a site's static/cms.js)
-npm run preview        # serve samples/example-site/dist on a plain static server
+npm run build:samples        # build every sample into samples/<name>/dist
+npm run preview              # serve samples/example-site/dist on a plain static server
 ```
 
 ---

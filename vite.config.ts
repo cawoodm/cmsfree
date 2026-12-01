@@ -12,8 +12,10 @@ const cmsEntry = resolve(repoRoot, 'src/cms.ts').replace(/\\/g, '/')
 const samplesDir = resolve(repoRoot, 'samples')
 const engineEntry = resolve(repoRoot, 'src/eleventy/browser.ts').replace(/\\/g, '/')
 
-// Eleventy-format samples (proof of concept): `vite --mode 11ty-<name>` serves samples/11ty/<name>/dist.
-const eleventySite = (mode: string) => (mode.startsWith('11ty-') ? resolve(samplesDir, '11ty', mode.slice(5)) : null)
+// `vite --mode <name>` serves samples/<sample>/dist; no mode serves samples/example-site (`npm run build:samples` builds them).
+const sampleByMode: Record<string, string> = { multilingual: 'example-site-multilingual', blog: 'blog', unfolding: 'unfolding' }
+const sampleName = (mode: string) => sampleByMode[mode] ?? 'example-site'
+const sampleDir = (mode: string) => resolve(samplesDir, sampleName(mode))
 
 // The source files of an Eleventy-format site (what the editor pulls from GitHub), for the dev server.
 function siteFiles(dir: string): Record<string, string> {
@@ -35,8 +37,7 @@ function siteFiles(dir: string): Record<string, string> {
 // into their own repo (static/cms.js). Vite is only a dev convenience (serves the
 // rendered example, hot-swaps cms.ts) and the cms.js bundler.
 export default defineConfig(({ mode }) => mode === 'engine' ? engineBuild : ({
-  // `npm run build:examples` renders the example sites; `--mode multilingual` serves the one with a folder per page (/en/, /de/).
-  root: eleventySite(mode) ? resolve(eleventySite(mode)!, 'dist') : resolve(samplesDir, mode === 'multilingual' ? 'example-site-multilingual/dist' : 'example-site/dist'),
+  root: resolve(sampleDir(mode), 'dist'),
   publicDir: false,
   // Shown in the editor's "?" dialog (src/chrome.ts).
   define: { __CMSFREE_VERSION__: JSON.stringify(version), __CMSFREE_ENGINE_DEV__: JSON.stringify(engineEntry) },
@@ -65,7 +66,7 @@ export default defineConfig(({ mode }) => mode === 'engine' ? engineBuild : ({
       handleHotUpdate(ctx) {
         if (ctx.file.startsWith(samplesDir.replace(/\\/g, '/') + '/')) return []
       },
-      // Eleventy samples: the site's source files, so the editor can run without GitHub (src/cms.ts openDevSource).
+      // The site's source files, so the editor can run without GitHub (src/cms.ts openDevSource).
       configureServer(server) {
         // A page that adds cms.js from a script (the loader that skips it for visitors) gets the TypeScript entry too.
         server.middlewares.use((req, res, next) => {
@@ -73,11 +74,10 @@ export default defineConfig(({ mode }) => mode === 'engine' ? engineBuild : ({
           res.setHeader('Content-Type', 'text/javascript')
           res.end(`import(${JSON.stringify('/@fs/' + cmsEntry)})`)
         })
-        const dir = eleventySite(mode)
-        if (!dir) return
+        const dir = sampleDir(mode)
         server.middlewares.use('/__cmsfree/site.json', (_req, res) => {
           res.setHeader('Content-Type', 'application/json')
-          res.end(JSON.stringify({ name: mode.slice(5), files: siteFiles(dir) }))
+          res.end(JSON.stringify({ name: sampleName(mode), files: siteFiles(dir) }))
         })
       },
     },

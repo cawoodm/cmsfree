@@ -1,4 +1,4 @@
-// The Eleventy site format (proof of concept): one setup function that both the browser (cms.js edit mode, @11ty/client)
+// The Eleventy site format: one setup function that both the browser (cms.js edit mode, @11ty/client)
 // and the site's build (Node, @11ty/eleventy, scripts/build-11ty.mjs) use, so the live preview and the deployed site match.
 //
 // Site files (paths relative to the site root), all handed to Eleventy as in-memory "virtual templates":
@@ -19,11 +19,9 @@
 //   {{ "key" | t }}                 string without markers: attributes, <title>
 //   {{ "/css/site.css" | rel }}     site-root path made relative to the page (works from a domain root and a subfolder)
 //   {{ lang }}                      page language: front matter `lang`, a pagination alias, else the default language
-import { ELEVENTY_CONFIG, escapeHtml, isEleventyPath, parseStrings, renderBlock, renderItems } from '../format'
+import { SITE_CONFIG, escapeHtml, isSitePath, parseStrings, renderBlock, renderItems } from '../format'
 
-export { isEleventyPath }
-
-export const SITE_JSON = ELEVENTY_CONFIG
+export { isSitePath }
 
 export interface SiteSettings {
   languages: string[] // [] = single-language site
@@ -95,7 +93,7 @@ function dataOf(self: Ctx, key: string): unknown {
 
 // Configures Eleventy with the site files. `files` maps site paths to file text.
 export function configureSite(cfg: Cfg, files: Record<string, string>): void {
-  const site = parseSiteSettings(files[SITE_JSON])
+  const site = parseSiteSettings(files[SITE_CONFIG])
   const strings = new Map<string, Record<string, string>>()
   const stringsOf = (lang: string) => {
     if (!strings.has(lang)) strings.set(lang, parseStrings(files[`i18n/${lang}.yaml`] ?? files[`i18n/${lang}.yml`] ?? ''))
@@ -143,7 +141,7 @@ export function configureSite(cfg: Cfg, files: Record<string, string>): void {
   cfg.addFilter('t', function (key: string, lang?: string) {
     return escapeHtml(str(this, key, lang || langOf(this)))
   })
-  // "/css/site.css" on /en/ -> "../css/site.css"; on / -> "./css/site.css". Like Hugo's relativeURLs.
+  // "/css/site.css" on /en/ -> "../css/site.css"; on / -> "./css/site.css".
   cfg.addFilter('rel', function (path: string) {
     if (!path.startsWith('/')) return path
     const depth = (this.page?.url ?? '/').split('/').filter(Boolean).length

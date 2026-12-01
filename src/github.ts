@@ -2,7 +2,7 @@
 // publish (changed files -> one commit via the Git Data API) and build status polling.
 // No storage and no page access: callers pass files in and get results back.
 import { dialog } from './chrome'
-import { ELEVENTY_CONFIG, SITE_CONFIG, blobSha, isSitePath } from './format'
+import { SITE_CONFIG, blobSha, isSitePath } from './format'
 import { SETTINGS_PREFIX } from './state'
 import type { Meta, Settings } from './state'
 
@@ -123,7 +123,7 @@ export function openSettingsDialog(note?: string, check = false, onDownload?: ()
         <label>Owner <span>user or organisation</span><input name="owner"></label>
         <label>Repository<input name="repo"></label>
         <label>Branch<input name="branch"></label>
-        <label>Site folder <span>folder of the Hugo site (with hugo.toml) in the repo; empty for the repo root</span><input name="subdir" placeholder="e.g. site"></label>
+        <label>Site folder <span>folder of the site (with cmsfree.json) in the repo; empty for the repo root</span><input name="subdir" placeholder="e.g. site"></label>
         <label>Personal access token
           <span>Needs contents write access. Stored in this browser only. Optional for pulling a public repo.</span>
           <span class="cms-field"><input name="token" type="password" autocomplete="off" placeholder="ghp_…"><button type="button" class="cms-btn cms-copy-token">Copy</button></span></label>
@@ -298,13 +298,14 @@ const repoPath = (s: Settings) => `/repos/${s.owner}/${s.repo}`
 export const toRepoPath = (s: Settings, p: string) => (s.subdir ? `${s.subdir}/${p}` : p)
 const fromRepoPath = (s: Settings, p: string) => (!s.subdir ? p : p.startsWith(s.subdir + '/') ? p.slice(s.subdir.length + 1) : null)
 
-// Decode a GitHub-API base64 payload (line-wrapped) to a UTF-8 string.
-function fromBase64(b64: string): string {
+// Decode a GitHub-API base64 payload (line-wrapped) to bytes, or to a UTF-8 string.
+function bytesFromBase64(b64: string): Uint8Array {
   const bin = atob(b64.replace(/\s/g, ''))
   const bytes = new Uint8Array(bin.length)
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-  return new TextDecoder().decode(bytes)
+  return bytes
 }
+const fromBase64 = (b64: string) => new TextDecoder().decode(bytesFromBase64(b64))
 
 // Current head commit sha of the branch.
 export async function getHead(s: Settings): Promise<string> {
@@ -355,8 +356,8 @@ export async function checkSettings(s: Settings): Promise<Problem[]> {
   }
   try {
     const { files } = await readTree(s, commit)
-    if (!Object.keys(files).some((p) => p.startsWith('content/blocks/')))
-      out.push({ field: 'subdir', text: `The site has no blocks (${s.subdir ? s.subdir + '/' : ''}content/blocks/*.md) on GitHub: there is nothing to edit.`, warn: true })
+    if (!Object.keys(files).some((p) => p.startsWith('content/')))
+      out.push({ field: 'subdir', text: `The site has no content files (${s.subdir ? s.subdir + '/' : ''}content/) on GitHub: there is nothing to edit.`, warn: true })
   } catch (err) {
     if (err instanceof NoSiteError) return [...out, { field: 'subdir', text: err.message }]
     return [...out, ...failed(err)]
@@ -366,23 +367,48 @@ export async function checkSettings(s: Settings): Promise<Problem[]> {
 
 export class NoSiteError extends Error {}
 
-// The site files of a commit (isSitePath: blocks, i18n strings, hugo.toml): tree sha + { site path: blob sha }.
-async function readTree(s: Settings, commit: string): Promise<{ tree: string; files: Record<string, string> }> {
+// The site files of a commit (isSitePath: pages, layouts, data, blocks, i18n strings, cmsfree.json): tree sha + { site path: blob sha }.
+async function readRepoTree(s: Settings, commit: string): Promise<{ tree: string; entries: { path: string; type: string; sha: string }[] }> {
   const c = await gh(s.token, 'GET', `${repoPath(s)}/git/commits/${commit}`)
   const t = await gh(s.token, 'GET', `${repoPath(s)}/git/trees/${c.tree.sha}?recursive=1`)
   if (t.truncated) throw new Error('The repo tree is too large to read through the API')
+  return { tree: c.tree.sha, entries: t.tree }
+}
+
+async function readTree(s: Settings, commit: string): Promise<{ tree: string; files: Record<string, string> }> {
+  const { tree, entries } = await readRepoTree(s, commit)
   const files: Record<string, string> = {}
-  for (const e of t.tree as { path: string; type: string; sha: string }[]) {
+  for (const e of entries) {
     const p = e.type === 'blob' ? fromRepoPath(s, e.path) : null
     if (p && isSitePath(p)) files[p] = e.sha
   }
-  // A wrong Site folder would pull nothing and silently keep the local copy: stop and name the folders that have a hugo.toml.
-  if (!files[SITE_CONFIG] && !files[ELEVENTY_CONFIG]) {
-    const dirs = (t.tree as { path: string }[]).filter((e) => e.path === SITE_CONFIG || e.path.endsWith('/' + SITE_CONFIG)).map((e) => e.path.slice(0, -SITE_CONFIG.length - 1) || '(repo root)')
+  // A wrong Site folder would pull nothing and silently keep the local copy: stop and name the folders that have a cmsfree.json.
+  if (!files[SITE_CONFIG]) {
+    const dirs = entries.filter((e) => e.path === SITE_CONFIG || e.path.endsWith('/' + SITE_CONFIG)).map((e) => e.path.slice(0, -SITE_CONFIG.length - 1) || '(repo root)')
     const where = s.subdir ? `folder "${s.subdir}"` : 'the repo root'
-    throw new NoSiteError(`No ${SITE_CONFIG} in ${where} of ${s.owner}/${s.repo}. ` + (dirs.length ? `Set the Site folder to: ${dirs.join(' or ')}` : 'This is not a Hugo site.'))
+    throw new NoSiteError(`No ${SITE_CONFIG} in ${where} of ${s.owner}/${s.repo}. ` + (dirs.length ? `Set the Site folder to: ${dirs.join(' or ')}` : 'This is not a cmsfree site.'))
   }
-  return { tree: c.tree.sha, files }
+  return { tree, files }
+}
+
+// The files of static/ at the branch head, as bytes at their path below static/ (static/css/site.css -> css/site.css).
+// `onProgress(done, total)` after each file. Without a token every file is one unauthenticated API call (60 per hour).
+export async function fetchStatic(s: Settings, onProgress?: (done: number, total: number) => void): Promise<Record<string, Uint8Array>> {
+  const { entries } = await readRepoTree(s, await getHead(s))
+  const prefix = toRepoPath(s, 'static/')
+  const blobs = entries.filter((e) => e.type === 'blob' && e.path.startsWith(prefix))
+  const out: Record<string, Uint8Array> = {}
+  let done = 0
+  for (let i = 0; i < blobs.length; i += 8) {
+    await Promise.all(
+      blobs.slice(i, i + 8).map(async (e) => {
+        const blob = await gh(s.token, 'GET', `${repoPath(s)}/git/blobs/${e.sha}`)
+        out[e.path.slice(prefix.length)] = bytesFromBase64(blob.content)
+        onProgress?.(++done, blobs.length)
+      }),
+    )
+  }
+  return out
 }
 
 // ---------------------------------------------------------------------------

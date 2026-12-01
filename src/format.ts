@@ -1,5 +1,5 @@
-// The content format helpers: pure functions, no DOM, no FSA. cms.js uses them to re-render edited keys in the browser.
-// The output must stay identical to what a site's Hugo build produces (see hugo/layouts/_partials/): marked with gfm, same items split, same escaping.
+// The content format helpers: pure functions, no DOM, no storage. The in-browser and the Node build of a site (src/eleventy/site.ts) both use them,
+// so the editor shows what the deployed site will be: marked with gfm, same items split, same escaping.
 import { Marked } from 'marked'
 
 const marked = new Marked({ gfm: true })
@@ -43,12 +43,6 @@ export function parseMarker(commentText: string): string | null {
 
 export function isMarkerClose(commentText: string): boolean {
   return commentText === '/cms'
-}
-
-// Renders the HTML for one key from its source text (Markdown, or a plain string).
-export function renderKeyHtml(key: string, source: string): string {
-  if (!isBlockKey(key)) return escapeHtml(source)
-  return splitKey(key).items ? renderItems(source) : renderBlock(source)
 }
 
 // ---------------------------------------------------------------------------
@@ -117,38 +111,13 @@ export function setString(yamlText: string, key: string, value: string): string 
   return lines.join(eol)
 }
 
-// Files the editor loads, edits, pulls and publishes (paths relative to the site root), in Hugo's default layout
-// (one content folder, translation by file name):
-//   content/blocks/NAME.md          block in the default language (or the only language)
-//   content/blocks/NAME.<lang>.md   block in another language
-//   i18n/<lang>.yaml                strings
-//   hugo.toml                       read-only: defaultContentLanguage and the [languages.<lang>] tables
-export const SITE_CONFIG = 'hugo.toml'
-const isHugoPath = (p: string) => /^content\/blocks\/[^/]+\.md$/.test(p) || /^i18n\/[^/]+\.ya?ml$/.test(p) || p === SITE_CONFIG
-
-// Eleventy-format site (proof of concept, src/eleventy/site.ts): cmsfree.json marks it. The editor loads every source file
-// (pages, layouts, data, blocks, strings) because it renders the whole site in the browser.
-export const ELEVENTY_CONFIG = 'cmsfree.json'
-export const isEleventyPath = (p: string) =>
-  p === ELEVENTY_CONFIG || /^content\/.+\.(md|liquid|html|json)$/.test(p) || /^layouts\/.+\.(liquid|html)$/.test(p) || /^data\/[^/]+\.json$/.test(p) || /^i18n\/[^/]+\.ya?ml$/.test(p)
-
-// Pulled and published: the files of either format (a site has one config file, which decides how the rest is used).
-export const isSitePath = (p: string) => isHugoPath(p) || isEleventyPath(p)
+// The site: files the editor loads, edits, pulls and publishes (paths relative to the site root; see docs/ELEVENTY.md). It renders the whole
+// site in the browser, so it needs every source file: pages, layouts, data, blocks, strings and the settings. static/ is never loaded.
+// cmsfree.json marks a site and holds its settings.
+export const SITE_CONFIG = 'cmsfree.json'
+export const isSitePath = (p: string) => p === SITE_CONFIG || /^content\/.+\.(md|liquid|html|json)$/.test(p) || /^layouts\/.+\.(liquid|html)$/.test(p) || /^data\/[^/]+\.json$/.test(p) || /^i18n\/[^/]+\.ya?ml$/.test(p)
 // The folders and files a pull replaces.
-export const SITE_ROOTS = ['content', 'i18n', 'layouts', 'data', SITE_CONFIG, ELEVENTY_CONFIG]
-
-// defaultContentLanguage of hugo.toml (Hugo's own default is "en").
-export function parseDefaultLang(toml: string | undefined): string {
-  const m = /^\s*defaultContentLanguage\s*=\s*["']([^"']+)["']/m.exec(toml ?? '')
-  return m ? m[1] : 'en'
-}
-
-// The languages of hugo.toml: the [languages.<lang>] tables (not deeper ones such as [languages.en.params]), sorted. [] = single-language site.
-export function parseLanguages(toml: string | undefined): string[] {
-  const langs = new Set<string>()
-  for (const m of (toml ?? '').matchAll(/^\s*\[\s*languages\.([A-Za-z0-9_-]+)\s*\]\s*$/gm)) langs.add(m[1])
-  return [...langs].sort()
-}
+export const SITE_ROOTS = ['content', 'i18n', 'layouts', 'data', SITE_CONFIG]
 
 // File of block NAME.md in a language: NAME.md in the default language, NAME.<lang>.md in the others.
 export function blockFile(name: string, lang: string, defaultLang: string): string {

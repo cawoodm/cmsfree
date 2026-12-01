@@ -1,7 +1,7 @@
 // Binds the live page to the model: finds the <!--cms:KEY-->…<!--/cms--> ranges,
-// overlays edit pencils, opens the editor and Texts dialogs, and re-renders ranges.
+// overlays edit pencils, opens the editor and Texts dialogs, and re-renders the page.
 import { model, state } from './state'
-import { isBlockKey, isMarkerClose, parseMarker, parseStrings, renderKeyHtml, setString, splitKey } from './format'
+import { isBlockKey, isMarkerClose, parseMarker, parseStrings, setString, splitKey } from './format'
 import { dialog } from './chrome'
 import { blockPath, setFile, stringsPath } from './store'
 import { liveRender } from './live'
@@ -28,7 +28,7 @@ const pageFile = (key: string) => (key.startsWith('page:') ? key.slice(5) : null
 const fileOf = (key: string, lang: string) => pageFile(key) ?? (isBlockKey(key) ? blockPath(lang, splitKey(key).name) : stringsPath(lang))
 
 // The source text for a key, the file it came from and whether that is not the page's own language.
-// Blocks come only from the page's language; strings fall back to the default language, like Hugo's T.
+// Blocks come only from the page's language; strings fall back to the default language, like the `t` filter.
 function lookup(key: string): { text: string; file: string; fallback: boolean } | null {
   const pf = pageFile(key)
   if (pf) return model.has(pf) ? { text: model.get(pf)!, file: pf, fallback: false } : null
@@ -39,18 +39,10 @@ function lookup(key: string): { text: string; file: string; fallback: boolean } 
   return null
 }
 
-// Page language = the last directory of the URL path if it is a language folder, else the default language.
+// Page language = the rendered page's <html lang> if it is a site language, else the default language.
 export function initLang(): void {
-  // Eleventy sites: the rendered page says its language.
-  if (state.engine === 'eleventy') {
-    const l = document.documentElement.lang
-    state.lang = state.langs.includes(l) ? l : state.defaultLang
-    return
-  }
-  const parts = location.pathname.split('/').filter(Boolean)
-  if (parts[parts.length - 1] === 'index.html') parts.pop()
-  const last = parts[parts.length - 1]
-  state.lang = last && state.langs.includes(last) ? last : state.defaultLang
+  const l = document.documentElement.lang
+  state.lang = state.langs.includes(l) ? l : state.defaultLang
 }
 
 // ---------------------------------------------------------------------------
@@ -86,35 +78,10 @@ function domRange(r: Rng): Range {
   return range
 }
 
-// Replaces what sits between the markers; parsed via <template> so <li> works.
-function render(r: Rng): void {
-  const found = lookup(r.key)
-  if (!found) return
-  while (r.start.nextSibling && r.start.nextSibling !== r.end) r.start.nextSibling.remove()
-  const tpl = document.createElement('template')
-  try {
-    tpl.innerHTML = renderKeyHtml(r.key, found.text)
-  } catch (err) {
-    tpl.innerHTML = ''
-    console.warn('cmsfree: cannot render ' + r.key, err)
-  }
-  r.end.parentNode!.insertBefore(tpl.content, r.end)
-}
+// Re-render the page (after an edit or a pull replaced the content).
+export const renderAll = () => void rerender()
 
-function renderName(name: string): void {
-  if (state.engine === 'eleventy') return void rerender()
-  for (const r of ranges) if (splitKey(r.key).name === name) render(r)
-  placePencils()
-}
-
-// Re-render every range (after a pull replaced the content).
-export function renderAll(): void {
-  if (state.engine === 'eleventy') return void rerender()
-  for (const r of ranges) render(r)
-  placePencils()
-}
-
-// Eleventy sites: rebuild the site in the browser, swap in the new page and bind it again.
+// Rebuild the site in the browser, swap in the new page and bind it again.
 async function rerender(): Promise<void> {
   if (!(await liveRender())) return
   initLang()
@@ -201,10 +168,9 @@ export function openEditor(key: string): void {
 
 // Writes the new text to the page's own language (autosave follows) and re-renders the page.
 function apply(key: string, text: string): void {
-  const { name } = splitKey(key)
   const file = fileOf(key, state.lang)
   setFile(file, isBlockKey(key) || pageFile(key) ? text : setString(model.get(file) ?? '', key, text))
-  renderName(name)
+  renderAll()
 }
 
 // ---------------------------------------------------------------------------
@@ -223,13 +189,11 @@ export function openTexts(): void {
     <h2></h2>
     <h3>Blocks</h3>
     <div class="cms-list cms-blocks"></div>
-    <div class="cms-files" hidden><h3>Files</h3><p>Pages, layouts and data of the site. Changes render at once.</p><div class="cms-list cms-filelist"></div></div>
+    <div class="cms-files"><h3>Files</h3><p>Pages, layouts and data of the site. Changes render at once.</p><div class="cms-list cms-filelist"></div></div>
     <h3>Strings</h3>
-    <p class="cms-attr-note">Strings used in attributes (alt, title, meta description) change on the page only after the next build.</p>
     <div class="cms-strings"></div>
     <div class="cms-row"><button type="button" class="cms-btn cms-primary cms-close">Close</button></div>`
   ;(d.querySelector('h2') as HTMLElement).textContent = state.langs.length ? `Texts (${state.lang})` : 'Texts'
-  if (state.engine === 'eleventy') (d.querySelector('.cms-attr-note') as HTMLElement).hidden = true
   const blocks = d.querySelector('.cms-blocks') as HTMLElement
   for (const [n, r] of [...blockRanges].sort(([a], [b]) => a.localeCompare(b))) {
     const b = document.createElement('button')
@@ -239,18 +203,15 @@ export function openTexts(): void {
     b.addEventListener('click', () => openEditor(n))
     blocks.append(b)
   }
-  // Eleventy sites: every source file (pages, layouts, data, site settings) can be edited and re-renders the page.
-  if (state.engine === 'eleventy') {
-    ;(d.querySelector('.cms-files') as HTMLElement).hidden = false
-    const list = d.querySelector('.cms-filelist') as HTMLElement
-    for (const f of [...model.keys()].filter((p) => !p.startsWith('content/blocks/') && !p.startsWith('i18n/')).sort()) {
-      const b = document.createElement('button')
-      b.type = 'button'
-      b.className = 'cms-btn'
-      b.textContent = f
-      b.addEventListener('click', () => openEditor('page:' + f))
-      list.append(b)
-    }
+  // Every source file (pages, layouts, data, site settings) can be edited and re-renders the page.
+  const list = d.querySelector('.cms-filelist') as HTMLElement
+  for (const f of [...model.keys()].filter((p) => !p.startsWith('content/blocks/') && !p.startsWith('i18n/')).sort()) {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.className = 'cms-btn'
+    b.textContent = f
+    b.addEventListener('click', () => openEditor('page:' + f))
+    list.append(b)
   }
   const box = d.querySelector('.cms-strings') as HTMLElement
   for (const k of keys) {
@@ -261,7 +222,7 @@ export function openTexts(): void {
     if (fb[k] !== undefined) input.placeholder = fb[k]
     input.addEventListener('change', () => {
       setFile(yaml, setString(model.get(yaml) ?? '', k, input.value))
-      renderName(k)
+      renderAll()
     })
     label.append(input)
     box.append(label)
@@ -287,15 +248,10 @@ function keepEditInLinks(): void {
 }
 
 export async function bindPage(): Promise<void> {
-  // The served page shows the last build; show the local drafts instead.
-  if (state.engine === 'eleventy') {
-    await liveRender()
-    initLang()
-    scan()
-  } else {
-    scan()
-    for (const r of ranges) render(r)
-  }
+  // The served page shows the last build; render the local files instead.
+  await liveRender()
+  initLang()
+  scan()
   buildPencils()
   placePencils()
   keepEditInLinks()

@@ -4,6 +4,7 @@
 import { model } from './state'
 import { setStatus } from './chrome'
 import { updateStatus } from './store'
+import { saveBuild } from './build'
 
 declare const __CMSFREE_ENGINE_DEV__: string
 
@@ -38,6 +39,7 @@ function pageFor(pages: BuiltPage[], pathname: string): BuiltPage | undefined {
 const isCms = (n: Node) => n instanceof Element && (/^cms-/.test(n.id) || [...n.classList].some((c) => c.startsWith('cms-')))
 
 export let pages: BuiltPage[] = []
+export let buildOk = false // the last build succeeded (liveRender can still return false when this URL is not a page)
 let running: Promise<boolean> | null = null
 let again = false
 
@@ -65,7 +67,10 @@ async function renderOnce(): Promise<boolean> {
   try {
     const { buildSite } = await loadEngine()
     pages = await buildSite(Object.fromEntries(model))
+    buildOk = true
+    saveBuild(pages)
   } catch (err) {
+    buildOk = false
     // Eleventy wraps the real problem ("no block NOPE.md") in "Having trouble writing …": report the innermost cause.
     let e = err as { message: string; originalError?: unknown; cause?: unknown }
     while (e.originalError || e.cause) e = (e.originalError ?? e.cause) as typeof e

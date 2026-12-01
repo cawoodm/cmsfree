@@ -11,7 +11,7 @@ export interface Settings {
   owner: string
   repo: string
   branch: string
-  subdir: string // folder of the Hugo site inside the repo; '' = repo root
+  subdir: string // folder of the site inside the repo; '' = repo root
   token: string
 }
 
@@ -22,15 +22,14 @@ export interface Meta {
   files: Record<string, string> // site path -> git blob sha
 }
 
-// site path ("content/blocks/HERO.md", "content/blocks/HERO.de.md", "i18n/en.yaml", "hugo.toml") -> raw file text
+// site path ("content/index.md", "content/blocks/HERO.md", "layouts/home.liquid", "i18n/en.yaml", "cmsfree.json") -> raw file text
 export const model = new Map<string, string>()
 
 export const state = {
   root: null as FileSystemDirectoryHandle | null, // OPFS site folder
   siteKey: '', // per-site key for the settings (host + first path segment on github.io)
-  engine: 'hugo' as 'hugo' | 'eleventy', // eleventy: cmsfree.json; the editor renders the whole site in the browser
-  langs: [] as string[], // the [languages.<lang>] tables of hugo.toml (sorted). [] = single-language site
-  defaultLang: 'en', // defaultContentLanguage of hugo.toml
+  langs: [] as string[], // `languages` of cmsfree.json (sorted). [] = single-language site
+  defaultLang: 'en', // `defaultLang` of cmsfree.json
   lang: 'en', // language of the page being edited (the default language on a single-language site)
   base: null as Meta | null,
   dirty: new Set<string>(), // model paths not yet written to storage

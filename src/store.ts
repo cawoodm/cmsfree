@@ -1,46 +1,36 @@
-// The model and its persistence: load the site files (content/blocks, i18n/*.yaml, hugo.toml) from the storage root
+// The model and its persistence: load the site files (content, layouts, data, i18n/*.yaml, cmsfree.json) from the storage root
 // into memory, autosave changed files after 1 s, replace them after a pull, compare to the base.
 import { model, state, META_PATH } from './state'
 import type { Meta } from './state'
 import { inBatches, listFiles, readTextOrNull, removePath, writeText } from './disk'
-import { ELEVENTY_CONFIG, SITE_CONFIG, SITE_ROOTS, blobSha, blockFile, isSitePath, parseDefaultLang, parseLanguages } from './format'
+import { SITE_CONFIG, SITE_ROOTS, blobSha, blockFile, isSitePath } from './format'
 import { setButtons, setStatus } from './chrome'
 
 const SAVE_DELAY = 1000
 let timer: number | undefined
 let queue: Promise<void> = Promise.resolve()
 
-// Paths in the model (Hugo's default layout): blocks in content/blocks/ as NAME.md (default language) or NAME.<lang>.md,
+// Paths in the model: blocks in content/blocks/ as NAME.md (default language) or NAME.<lang>.md,
 // strings in i18n/<lang>.yaml (a single-language site uses its default language).
 export const blockPath = (lang: string, name: string) => blockFile(name, lang, state.defaultLang)
 export const stringsPath = (lang: string) => `i18n/${lang}.yaml`
 
-// Languages = the [languages.<lang>] tables of hugo.toml. Default language = its defaultContentLanguage.
+// Languages and default language from cmsfree.json: { "languages": [...], "defaultLang": "en" }.
 function detectSite(): void {
-  const json = model.get(ELEVENTY_CONFIG)
-  if (json !== undefined) {
-    // Eleventy format: { "languages": [...], "defaultLang": "en" }
-    let c: { languages?: unknown; defaultLang?: unknown } = {}
-    try {
-      c = JSON.parse(json)
-    } catch {
-      /* keep the defaults */
-    }
-    state.engine = 'eleventy'
-    state.langs = Array.isArray(c.languages) ? c.languages.map(String).sort() : []
-    state.defaultLang = typeof c.defaultLang === 'string' ? c.defaultLang : (state.langs[0] ?? 'en')
-    return
+  let c: { languages?: unknown; defaultLang?: unknown } = {}
+  try {
+    c = JSON.parse(model.get(SITE_CONFIG) ?? '{}')
+  } catch {
+    /* keep the defaults */
   }
-  state.engine = 'hugo'
-  const config = model.get(SITE_CONFIG)
-  state.langs = parseLanguages(config)
-  state.defaultLang = parseDefaultLang(config)
+  state.langs = Array.isArray(c.languages) ? c.languages.map(String).sort() : []
+  state.defaultLang = typeof c.defaultLang === 'string' ? c.defaultLang : (state.langs[0] ?? 'en')
 }
 
 export async function loadModel(): Promise<void> {
   model.clear()
   state.dirty.clear()
-  const paths = [...(await listFiles('content')), ...(await listFiles('i18n')), ...(await listFiles('layouts')), ...(await listFiles('data')), SITE_CONFIG, ELEVENTY_CONFIG].filter(isSitePath)
+  const paths = [...(await listFiles('content')), ...(await listFiles('i18n')), ...(await listFiles('layouts')), ...(await listFiles('data')), SITE_CONFIG].filter(isSitePath)
   for (const p of paths) {
     const text = await readTextOrNull(p)
     if (text !== null) model.set(p, text)
@@ -62,7 +52,7 @@ export async function writeMeta(meta: Meta): Promise<void> {
   await writeText(META_PATH, JSON.stringify(meta))
 }
 
-// Browser mode: replace the local site files (content/, i18n/, hugo.toml) entirely with pulled files and store the new base.
+// Browser mode: replace the local site files (content/, layouts/, data/, i18n/, cmsfree.json) entirely with pulled files and store the new base.
 export async function replaceContent(files: Record<string, string>, meta: Meta): Promise<void> {
   clearTimeout(timer)
   state.dirty.clear()

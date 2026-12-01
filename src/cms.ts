@@ -11,9 +11,26 @@
 // module (state, disk, format, store, github, page, chrome).
 import { model, state } from './state'
 import type { Settings } from './state'
-import { opfsSiteRoot } from './disk'
+import { listFiles, opfsSiteRoot, readText } from './disk'
+import { BUILD_DIR, buildWritten } from './build'
+import { buildOk, liveRender } from './live'
 import { barActions, isEditMode, isReturningEditor, rememberEditor, setButtons, setStatus, showEditLauncher, showError } from './chrome'
-import { ConflictError, checkSettings, getHead, importSetupLink, loadSettings, openSettingsDialog, publish, pull, settingsComplete, siteFolderName, siteKey, toRepoPath, watchBuild } from './github'
+import {
+  ConflictError,
+  checkSettings,
+  fetchStatic,
+  getHead,
+  importSetupLink,
+  loadSettings,
+  openSettingsDialog,
+  publish,
+  pull,
+  settingsComplete,
+  siteFolderName,
+  siteKey,
+  toRepoPath,
+  watchBuild,
+} from './github'
 import { download, zip } from './zip'
 import { changedFiles, flush, loadModel, readMeta, replaceContent, updateStatus, writeMeta } from './store'
 import { blobSha } from './format'
@@ -80,7 +97,7 @@ async function openSite(fromLink: boolean): Promise<void> {
       else state.remoteChanged = true
     }
   }
-  setButtons({ texts: true, publish: true, gear: true })
+  setButtons({ texts: true, publish: true, download: true, gear: true })
 }
 
 let busy = false // a pull or publish is running: the remote check waits
@@ -195,6 +212,7 @@ async function runPublish(): Promise<void> {
 // ---------------------------------------------------------------------------
 barActions.onPull = () => void runPull()
 barActions.onPublish = () => void runPublish()
+barActions.onDownloadSite = () => void downloadSite()
 barActions.onTexts = () => openTexts()
 barActions.onSettings = () => {
   // Another repo, branch or site folder means another local copy: reload to load it.
@@ -216,6 +234,41 @@ async function downloadZip(): Promise<void> {
   download(await zip(files), `${s.repo}-${s.branch}-${new Date().toISOString().slice(0, 10)}.zip`)
 }
 
+// ⤓ Download the site: a fresh build (unpublished edits included) from .cmsfree/build/ plus static/ from the branch head on GitHub,
+// as the site's own build lays them out. Built pages win on a path clash. Without settings (or if GitHub fails) only the pages.
+async function downloadSite(): Promise<void> {
+  if (busy) return
+  busy = true
+  try {
+    await flush()
+    setStatus('Building the site…')
+    await liveRender() // a template error is shown in the status line
+    if (!buildOk) return
+    await buildWritten()
+    const files: Record<string, string | Uint8Array> = {}
+    for (const p of await listFiles(BUILD_DIR)) files[p.slice(BUILD_DIR.length + 1)] = await readText(p)
+    const pageCount = Object.keys(files).length
+    const s = loadSettings()
+    let note = ''
+    if (!settingsComplete(s)) note = ' GitHub settings are incomplete: pages only, no static/ files.'
+    else {
+      try {
+        const stat = await fetchStatic(s, (done, total) => setStatus(`Fetching static files from GitHub… ${done}/${total}`))
+        for (const [p, bytes] of Object.entries(stat)) if (!(p in files)) files[p] = bytes
+      } catch (err) {
+        note = ` Could not fetch static/ from GitHub (${(err as Error).message}): pages only.`
+      }
+    }
+    setStatus('Zipping…')
+    download(await zip(files), `${s.repo || 'site'}-site-${new Date().toISOString().slice(0, 10)}.zip`)
+    setStatus(`Downloaded the site: ${pageCount} page files, ${Object.keys(files).length - pageCount} static files.${note}`)
+  } catch (err) {
+    setStatus('Download failed: ' + (err as Error).message)
+  } finally {
+    busy = false
+  }
+}
+
 // The site files loaded, but the page has no block markers, so there are no pencils to click.
 function warnIfNoBlocks(): void {
   const { blocks, strings } = rangeCounts()
@@ -223,12 +276,12 @@ function warnIfNoBlocks(): void {
   showError('No editable blocks on this page', [
     `cmsfree loaded the site files but found no block markers (<!--cms:NAME.md-->) on this page${strings ? `, only ${strings} string marker(s)` : ''}. So there are no edit pencils.`,
     'Old copy of the page: the browser may show a cached page from an earlier build. Reload with the cache off (Ctrl+Shift+R, or DevTools > Network > Disable cache).',
-    'Build without markers: the template must render blocks with the cms-block / cms-items partials, and the site must be built without --minify (it removes the markers).',
+    'Build without markers: the layouts must render blocks and the page body with {% cms_block %}, {% cms_items %} and {% cms_page %}.',
     'If this page really has no blocks, edit its strings in Texts.',
   ])
 }
 
-// DEV ONLY (npm run dev:11ty …): the Vite dev server hands out the sample site's source files, so the editor works without
+// DEV ONLY (npm run dev …): the Vite dev server hands out the sample site's source files, so the editor works without
 // GitHub. The first load (or ?edit&reset) copies the files on disk into the browser; edits then autosave there as usual.
 // Returns false when there is no such source.
 async function openDevSource(): Promise<boolean> {
@@ -242,7 +295,7 @@ async function openDevSource(): Promise<boolean> {
   state.base = await readMeta()
   if (!state.base || new URLSearchParams(location.search).has('reset')) await replaceContent(files, meta)
   else await loadModel()
-  setButtons({ texts: true, gear: false })
+  setButtons({ texts: true, download: true, gear: false })
   return true
 }
 

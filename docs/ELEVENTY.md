@@ -1,15 +1,15 @@
-# Eleventy format (proof of concept)
+# Site format (Eleventy)
 
 The editor renders the **whole site in the browser** with [Eleventy](https://www.11ty.dev/) (`@11ty/client`), so every edit
 shows at once: blocks, strings (also in `<title>` and attributes), page files, layouts and data. The site's build runs the same
 setup in Node (`@11ty/eleventy`), so the deployed HTML matches what the editor showed. No push-and-wait to preview.
 
-Status: proof of concept next to the Hugo format. Both use Eleventy **4.0.0-alpha.12** (pinned; 4.0 is not released yet).
+This is the only format cmsfree supports. It uses Eleventy **4.0.0-alpha.12** (pinned; 4.0 is not released yet).
 
 ## Site layout
 
 ```
-cmsfree.json                     site settings; marks the site as Eleventy format
+cmsfree.json                     site settings; marks the folder as a cmsfree site
 layouts/*.liquid                 layouts (front matter `layout: home.liquid`; layouts can have a layout)
 content/index.md                 page -> /           (front matter + Markdown, or .liquid / .html)
 content/about.md                 page -> /about/
@@ -38,7 +38,7 @@ also available to templates as `site` (`{{ site.title }}`).
 | `{{ lang }}` | the page language: front matter `lang`, a pagination alias `lang`, else `defaultLang` |
 | `languages`, `defaultLang`, `site`, `collections.<tag>` | globals |
 
-One page per language: paginate over `languages` (see `samples/11ty/example-site-multilingual/content/home.liquid`).
+One page per language: paginate over `languages` (see `samples/example-site-multilingual/content/home.liquid`).
 Blocks have no fallback (a missing block fails the build); strings fall back to the default language.
 
 Newest three posts:
@@ -68,15 +68,17 @@ Every page goes to `<outDir>/<url>/index.html`, then `static/` is copied. A site
   current URL, swap the `<body>` (cmsfree's bar, pencils and dialogs stay), update `<title>` and `<html lang>`, bind again.
 - The page language comes from the rendered `<html lang>`, so it is right on every page of a multi-page, multilingual site.
 - Texts panel: blocks, strings, and **Files** (pages, layouts, data, `cmsfree.json`), each editable with live render.
+- Every successful build is also written to the browser's storage (`.cmsfree/build/`, changed pages only). The bar's **⤓** button
+  builds again and downloads a .zip of that build plus `static/` from the branch head on GitHub: the site as the real build lays it
+  out, unpublished edits included. Without GitHub settings (or if GitHub fails) the .zip has the pages only.
 - A template error keeps the current page and shows the error in the status line.
 
 ## Dev
 
-`npm run build` (writes `dist/cms.js` and `dist/cms-engine.js`), then `npm run dev:11ty:<name>` with `<name>` one of
-`example-site`, `example-site-multilingual`, `blog`, `unfolding`. The dev server hands the sample's source files to the
+`npm run build` (writes `dist/cms.js` and `dist/cms-engine.js`), then `npm run dev` (samples/example-site), `npm run dev:multilingual`, `npm run dev:blog` or `npm run dev:unfolding`. The dev server hands the sample's source files to the
 editor (no GitHub needed; the first visit copies them into the browser, `?edit&reset` copies them again).
 
-## Known limits (proof of concept)
+## Known limits
 
 - `{% include %}` / `{% render %}` of partials does not work with in-memory templates (only layouts). Inline or use layouts.
 - No site JavaScript config (`eleventy.config.js`): the setup is cmsfree's (`src/eleventy/site.ts`), the same for every site.

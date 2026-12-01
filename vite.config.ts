@@ -15,8 +15,8 @@ const samplesDir = resolve(repoRoot, 'samples')
 // into their own repo (static/cms.js). Vite is only a dev convenience (serves the
 // rendered example, hot-swaps cms.ts) and the cms.js bundler.
 export default defineConfig(({ mode }) => ({
-  // `npm run build:examples` renders the example sites; `--mode multilingual` serves the one with a folder per page (/en/, /de/).
-  root: resolve(samplesDir, mode === 'multilingual' ? 'example-site-multilingual/dist' : 'example-site/dist'),
+  // `npm run build:examples` renders the sample sites; `--mode multilingual` serves the one with a folder per page (/en/, /de/), `--mode blog` the blog.
+  root: resolve(samplesDir, { multilingual: 'example-site-multilingual/dist', blog: 'blog/dist' }[mode] ?? 'example-site/dist'),
   publicDir: false,
   // Shown in the editor's "?" dialog (src/chrome.ts).
   define: { __CMSFREE_VERSION__: JSON.stringify(version) },

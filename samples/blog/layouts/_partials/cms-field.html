@@ -1,0 +1,8 @@
+{{- /* cmsfree: outputs one front-matter field of a page between edit markers, HTML-escaped; text context only (use .Title / .Params in
+       attributes, <title>, <script>). Key: content/<.File.Path>#<field>. "title" is .Title, other fields come from .Params.
+       Usage: {{ partial "cms-field.html" (dict "page" . "field" "title") }} */ -}}
+{{- $p := .page -}}
+{{- $v := cond (eq .field "title") $p.Title (index $p.Params .field) -}}
+{{- with $p.File }}{{ printf "<!--cms:content/%s#%s-->" (replace .Path "\\" "/") $.field | safeHTML }}{{ end -}}
+{{- $v -}}
+{{- with $p.File }}{{ "<!--/cms-->" | safeHTML }}{{ end -}}

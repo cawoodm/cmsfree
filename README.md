@@ -12,7 +12,7 @@ Add `?edit` to any page and a dormant script (`cms.js`) wakes up, loads the site
 
 CMSFree just writes markdown files to your github when you publish. What you do with that is up to you but you would typically have a github action which builds and publishes your HTML site.
 
-Hugo is a neat way of converting (building) that content to a website. Under `samples/` you will see 2 examples of plain [Hugo](https://gohugo.io) sites. We ships three small partials that mark the editable output and make it work.
+Hugo is a neat way of converting (building) that content to a website. Under `samples/` you will see 3 examples of plain [Hugo](https://gohugo.io) sites (two with blocks and strings, one blog with pages and posts). We ship five small partials that mark the editable output and make it work.
 
 ## Setup
 
@@ -26,6 +26,7 @@ your-site/
   layouts/home.html                  page template
   layouts/_partials/cms-*.html       cmsfree partials (hugo/layouts/_partials/)
   content/blocks/NAME.md             Markdown blocks (NAME.<lang>.md in other languages)
+  content/**/*.md                    pages and posts (optional; front matter + Markdown)
   i18n/<lang>.yaml                   short strings
   static/cms.js                      the cmsfree editor (this repo's dist/cms.js)
 ```

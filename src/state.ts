@@ -20,9 +20,21 @@ export interface Meta {
   commit: string
   tree: string
   files: Record<string, string> // site path -> git blob sha
+  format?: number // PULL_FORMAT of the pull that wrote it; absent = pulled by v5 (no page files)
 }
 
-// site path ("content/blocks/HERO.md", "content/blocks/HERO.de.md", "i18n/en.yaml", "hugo.toml") -> raw file text
+// Which files a pull brings in. 2 = blocks, strings and pages (content/**/*.md).
+export const PULL_FORMAT = 2
+
+// A file that differs from the base: edited, new, or (deleted) removed here and still on GitHub.
+export interface ChangedFile {
+  path: string
+  text: string
+  sha: string
+  deleted?: boolean
+}
+
+// site path ("content/blocks/HERO.md", "content/posts/x.md", "content/posts/x.de.md", "i18n/en.yaml", "hugo.toml") -> raw file text
 export const model = new Map<string, string>()
 
 export const state = {

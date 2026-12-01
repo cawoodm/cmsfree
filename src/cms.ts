@@ -9,14 +9,14 @@
 //
 // This entry module wires the pieces together; each concern lives in its own
 // module (state, disk, format, store, github, page, chrome).
-import { model, state } from './state'
+import { PULL_FORMAT, model, state } from './state'
 import type { Settings } from './state'
 import { opfsSiteRoot } from './disk'
 import { barActions, isEditMode, isReturningEditor, rememberEditor, setButtons, setStatus, showEditLauncher, showError } from './chrome'
 import { ConflictError, checkSettings, getHead, importSetupLink, loadSettings, openSettingsDialog, publish, pull, settingsComplete, siteFolderName, siteKey, toRepoPath, watchBuild } from './github'
 import { download, zip } from './zip'
 import { changedFiles, flush, loadModel, readMeta, replaceContent, updateStatus, writeMeta } from './store'
-import { bindPage, initLang, openTexts, rangeCounts, renderAll } from './page'
+import { bindPage, initLang, openPages, openTexts, rangeCounts, renderAll } from './page'
 
 let stopWatch: (() => void) | null = null
 
@@ -74,12 +74,13 @@ async function openSite(fromLink: boolean): Promise<void> {
       /* offline or rate limited: keep working on the local copy */
     }
     // Nothing unpublished: take the new state silently. Otherwise flag it; ↓ merges when the user is ready.
-    if (head && head !== state.base.commit) {
+    // A base from an older pull format (v5: no page files) counts like a moved head.
+    if (head && (head !== state.base.commit || state.base.format !== PULL_FORMAT)) {
       if ((await changedFiles()).length === 0) await pullInto(s)
       else state.remoteChanged = true
     }
   }
-  setButtons({ texts: true, publish: true, gear: true })
+  setButtons({ texts: true, pages: true, publish: true, gear: true })
 }
 
 let busy = false // a pull or publish is running: the remote check waits
@@ -131,7 +132,11 @@ async function runPull(): Promise<void> {
       return
     }
     const files = { ...remote.files }
-    for (const f of local) if (!both.includes(f.path)) files[f.path] = f.text
+    for (const f of local) {
+      if (both.includes(f.path)) continue
+      if (f.deleted) delete files[f.path] // deleted here, not changed on GitHub: stays deleted
+      else files[f.path] = f.text
+    }
     await replaceContent(files, remote.meta)
     initLang()
     renderAll()
@@ -195,6 +200,7 @@ async function runPublish(): Promise<void> {
 barActions.onPull = () => void runPull()
 barActions.onPublish = () => void runPublish()
 barActions.onTexts = () => openTexts()
+barActions.onPages = () => openPages()
 barActions.onSettings = () => {
   // Another repo, branch or site folder means another local copy: reload to load it.
   const before = siteFolderName(loadSettings())
@@ -215,15 +221,15 @@ async function downloadZip(): Promise<void> {
   download(await zip(files), `${s.repo}-${s.branch}-${new Date().toISOString().slice(0, 10)}.zip`)
 }
 
-// The site files loaded, but the page has no block markers, so there are no pencils to click.
+// The site files loaded, but the page has no block or page-body markers, so there are no pencils to click.
 function warnIfNoBlocks(): void {
-  const { blocks, strings } = rangeCounts()
-  if (blocks) return
-  showError('No editable blocks on this page', [
-    `cmsfree loaded the site files but found no block markers (<!--cms:NAME.md-->) on this page${strings ? `, only ${strings} string marker(s)` : ''}. So there are no edit pencils.`,
+  const { blocks, pages, strings } = rangeCounts()
+  if (blocks || pages) return
+  showError('No editable blocks or pages on this page', [
+    `cmsfree loaded the site files but found no block or page markers (<!--cms:NAME.md-->, <!--cms:content/…md-->) on this page${strings ? `, only ${strings} string or field marker(s)` : ''}. So there are no edit pencils.`,
     'Old copy of the page: the browser may show a cached page from an earlier build. Reload with the cache off (Ctrl+Shift+R, or DevTools > Network > Disable cache).',
-    'Build without markers: the template must render blocks with the cms-block / cms-items partials, and the site must be built without --minify (it removes the markers).',
-    'If this page really has no blocks, edit its strings in Texts.',
+    'Build without markers: the template must render blocks and page bodies with the cms-block / cms-items / cms-content partials, and the site must be built without --minify (it removes the markers).',
+    'If this page really has none of these, edit its strings in Texts or its page files in Pages.',
   ])
 }
 

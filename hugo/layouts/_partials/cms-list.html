@@ -1,0 +1,5 @@
+{{- /* cmsfree: opening marker of a list of pages, keyed by the folder under content/ ("posts", or "" for the root). Put it right before the list items and
+       cms-end.html right after them, inside the same parent element. The editor then offers New and Delete on the list.
+       Usage: <ul>{{ partial "cms-list.html" "posts" }}{{ range … }}<li>…</li>{{ end }}{{ partial "cms-end.html" . }}</ul> */ -}}
+{{- $dir := strings.Trim (replace (printf "%v" .) "\\" "/") "/" -}}
+{{- printf "<!--cms:content/%s-->" (cond (eq $dir "") "" (printf "%s/" $dir)) | safeHTML -}}

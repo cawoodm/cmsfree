@@ -1,0 +1,5 @@
+{{- /* cmsfree: renders a page's Markdown body (.Content) between edit markers. The key is the page's file: content/<.File.Path>
+       (content/posts/x.md, content/posts/x.de.md). A page without a file gets no markers. Usage: {{ partial "cms-content.html" . }} */ -}}
+{{- with .File }}{{ printf "<!--cms:content/%s-->" (replace .Path "\\" "/") | safeHTML }}{{ end -}}
+{{- .Content | strings.TrimSpace | safeHTML -}}
+{{- with .File }}{{ "<!--/cms-->" | safeHTML }}{{ end -}}

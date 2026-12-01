@@ -1,5 +1,21 @@
 # Changelog
 
+## 6.0.0 (2026-11-26)
+
+- **Edit pages and posts.** `content/**/*.md` is now part of the site files (pull, push, .zip). A page body gets a pencil, a double-click on a body or on a title/description opens the page editor: title, date, description, draft, the Markdown body and a live preview. Every place the page shows on the screen updates, for example a title on a post card.
+- **Pages panel** (bar button next to Texts): lists the page files of the page's language by folder with `draft`, `new` and `changed` badges. Edit drafts and unbuilt pages, create a post (folder, title, `<slug>.md`) and delete a page. New pages and deletes show on the site after Push and the build.
+- **Deletes in Push.** A file removed in the browser is deleted on GitHub. If it changed on GitHub meanwhile, the push stops with a conflict; Pull keeps a local delete unless GitHub changed the file.
+- **Two new partials:** `cms-content.html` (page body) and `cms-field.html` (a front-matter field). Marker keys for pages are the file path (`content/posts/x.md`, `content/posts/x.md#title`). `docs/FORMAT.md` is v4: sections are allowed (`"section"` no longer has to be in `disableKinds`).
+- **New and Delete on lists.** Two more partials, `cms-list.html` and `cms-end.html`, mark a list of pages (`<!--cms:content/posts/-->`). On such a list the editor shows ＋ New (a page in that folder) and 🗑 on each item. Deleted items grey out with ↶ Undo, new pages not built yet (unpushed, or pushed before the build) show as dashed "new" preview items (a copy of the first item; a click opens the first item's page showing the new file); both without a reload.
+- **Single click on a link navigates after a short delay** (`NAV_DELAY`, 400 ms) so that a double-click still edits instead of navigating.
+- **Page language from `<html lang>`** when it is a language of `hugo.toml` (fixes `/de/posts/x/`); the URL rule stays as the fallback.
+- Sites pulled by 5.x have no page files in the browser: the editor pulls them on the next start (or flags ↓ when there are unpublished edits).
+- New sample `samples/blog` and `npm run dev:blog`.
+
+### Fixed
+
+- The shipped `render-link.html` no longer adds a newline after a link (it showed as a space before the following text).
+
 ## 5.0.0 (2026-11-25)
 
 - **Breaking: folder mode is gone.** Edits always live in the browser (OPFS) and go to GitHub with ↑ Push. The "Where should your edits live?" prompt, the local-folder picker and the "Change storage mode" button are removed; a stored folder choice is ignored. Working on a local clone: edit the Markdown files directly and commit with git.

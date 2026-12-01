@@ -1,5 +1,6 @@
 <!doctype html>
-{{/* The only template: home (intro + latest posts), the posts list, the about page and each post. */}}
+{{/* The only template: home (intro + latest posts), the posts list, the about page and each post.
+     cmsfree: page bodies via cms-content, titles and card texts via cms-field (edit markers; see docs/FORMAT.md). */}}
 {{ $posts := where site.RegularPages "Section" "posts" }}
 {{ $isList := or .IsHome (eq .Kind "section") }}
 <html lang="{{ site.Language.Lang }}">
@@ -25,31 +26,33 @@
 
     <main class="wrap">
       {{ if .IsHome }}
-        <section class="hero">{{ .Content }}</section>
+        <section class="hero">{{ partial "cms-content.html" . }}</section>
         <h2 class="section-title">Latest posts</h2>
       {{ else }}
         <article class="prose">
           <header class="page-head">
-            <h1>{{ .Title }}</h1>
+            <h1>{{ partial "cms-field.html" (dict "page" . "field" "title") }}</h1>
             {{ if and .IsPage (eq .Section "posts") }}
               <p class="meta"><time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2 January 2006" }}</time> · {{ .ReadingTime }} min read</p>
             {{ end }}
           </header>
-          {{ .Content }}
+          {{ partial "cms-content.html" . }}
         </article>
       {{ end }}
 
       {{ if $isList }}
         <ul class="post-list">
+          {{ partial "cms-list.html" "posts" }}
           {{ range cond .IsHome (first 3 $posts) $posts }}
             <li>
               <a class="card" href="{{ .RelPermalink }}">
                 <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2 Jan 2006" }}</time>
-                <h3>{{ .Title }}</h3>
-                <p>{{ .Summary | plainify }}</p>
+                <h3>{{ partial "cms-field.html" (dict "page" . "field" "title") }}</h3>
+                <p>{{ if .Description }}{{ partial "cms-field.html" (dict "page" . "field" "description") }}{{ else }}{{ .Summary | plainify }}{{ end }}</p>
               </a>
             </li>
           {{ end }}
+          {{ partial "cms-end.html" . }}
         </ul>
       {{ end }}
 
@@ -63,5 +66,6 @@
     <footer class="site-footer">
       <div class="wrap">© {{ now.Year }} {{ site.Params.author }} · {{ site.Params.tagline }}</div>
     </footer>
+    <script src="{{ "cms.js" | relURL }}"></script>
   </body>
 </html>

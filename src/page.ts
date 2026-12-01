@@ -4,6 +4,7 @@ import { model, state } from './state'
 import { isBlockKey, isMarkerClose, parseMarker, parseStrings, renderKeyHtml, setString, splitKey } from './format'
 import { dialog } from './chrome'
 import { blockPath, setFile, stringsPath } from './store'
+import { liveRender } from './live'
 
 interface Rng {
   key: string
@@ -20,12 +21,17 @@ const pencils = new Map<Rng, HTMLButtonElement>()
 // ---------------------------------------------------------------------------
 const stringsOf = (lang: string): Record<string, string> => parseStrings(model.get(stringsPath(lang)) ?? '')
 
-// The file a key lives in for a language: block file or i18n yaml.
-const fileOf = (key: string, lang: string) => (isBlockKey(key) ? blockPath(lang, splitKey(key).name) : stringsPath(lang))
+// Eleventy sites: "page:content/about.md" marks a page body; its editor edits the whole page file (front matter included).
+const pageFile = (key: string) => (key.startsWith('page:') ? key.slice(5) : null)
+
+// The file a key lives in for a language: page file, block file or i18n yaml.
+const fileOf = (key: string, lang: string) => pageFile(key) ?? (isBlockKey(key) ? blockPath(lang, splitKey(key).name) : stringsPath(lang))
 
 // The source text for a key, the file it came from and whether that is not the page's own language.
 // Blocks come only from the page's language; strings fall back to the default language, like Hugo's T.
 function lookup(key: string): { text: string; file: string; fallback: boolean } | null {
+  const pf = pageFile(key)
+  if (pf) return model.has(pf) ? { text: model.get(pf)!, file: pf, fallback: false } : null
   for (const from of new Set(isBlockKey(key) ? [state.lang] : [state.lang, state.defaultLang])) {
     const text = isBlockKey(key) ? model.get(blockPath(from, splitKey(key).name)) : stringsOf(from)[key]
     if (text !== undefined) return { text, file: fileOf(key, from), fallback: from !== state.lang }
@@ -35,6 +41,12 @@ function lookup(key: string): { text: string; file: string; fallback: boolean } 
 
 // Page language = the last directory of the URL path if it is a language folder, else the default language.
 export function initLang(): void {
+  // Eleventy sites: the rendered page says its language.
+  if (state.engine === 'eleventy') {
+    const l = document.documentElement.lang
+    state.lang = state.langs.includes(l) ? l : state.defaultLang
+    return
+  }
   const parts = location.pathname.split('/').filter(Boolean)
   if (parts[parts.length - 1] === 'index.html') parts.pop()
   const last = parts[parts.length - 1]
@@ -90,14 +102,30 @@ function render(r: Rng): void {
 }
 
 function renderName(name: string): void {
+  if (state.engine === 'eleventy') return void rerender()
   for (const r of ranges) if (splitKey(r.key).name === name) render(r)
   placePencils()
 }
 
 // Re-render every range (after a pull replaced the content).
 export function renderAll(): void {
+  if (state.engine === 'eleventy') return void rerender()
   for (const r of ranges) render(r)
   placePencils()
+}
+
+// Eleventy sites: rebuild the site in the browser, swap in the new page and bind it again.
+async function rerender(): Promise<void> {
+  if (!(await liveRender())) return
+  initLang()
+  rebind()
+}
+
+function rebind(): void {
+  scan()
+  buildPencils()
+  placePencils()
+  keepEditInLinks()
 }
 
 // ---------------------------------------------------------------------------
@@ -113,7 +141,7 @@ function buildPencils(): void {
     b.type = 'button'
     b.className = 'cms-pencil'
     b.textContent = '✎'
-    b.title = 'Edit ' + splitKey(r.key).name
+    b.title = 'Edit ' + (pageFile(r.key) ?? splitKey(r.key).name)
     b.addEventListener('click', () => openEditor(r.key))
     overlay.append(b)
     pencils.set(r, b)
@@ -151,7 +179,7 @@ export function openEditor(key: string): void {
       <button type="button" class="cms-btn cms-cancel">Cancel</button>
       <button type="button" class="cms-btn cms-primary cms-ok">OK</button>
     </div>`
-  ;(d.querySelector('h2') as HTMLElement).textContent = state.langs.length ? `${name} (${state.lang})` : name
+  ;(d.querySelector('h2') as HTMLElement).textContent = pageFile(key) ?? (state.langs.length ? `${name} (${state.lang})` : name)
   const note = d.querySelector('.cms-note') as HTMLElement
   if (!found || found.fallback) {
     note.hidden = false
@@ -175,7 +203,7 @@ export function openEditor(key: string): void {
 function apply(key: string, text: string): void {
   const { name } = splitKey(key)
   const file = fileOf(key, state.lang)
-  setFile(file, isBlockKey(key) ? text : setString(model.get(file) ?? '', key, text))
+  setFile(file, isBlockKey(key) || pageFile(key) ? text : setString(model.get(file) ?? '', key, text))
   renderName(name)
 }
 
@@ -195,11 +223,13 @@ export function openTexts(): void {
     <h2></h2>
     <h3>Blocks</h3>
     <div class="cms-list cms-blocks"></div>
+    <div class="cms-files" hidden><h3>Files</h3><p>Pages, layouts and data of the site. Changes render at once.</p><div class="cms-list cms-filelist"></div></div>
     <h3>Strings</h3>
-    <p>Strings used in attributes (alt, title, meta description) change on the page only after the next build.</p>
+    <p class="cms-attr-note">Strings used in attributes (alt, title, meta description) change on the page only after the next build.</p>
     <div class="cms-strings"></div>
     <div class="cms-row"><button type="button" class="cms-btn cms-primary cms-close">Close</button></div>`
   ;(d.querySelector('h2') as HTMLElement).textContent = state.langs.length ? `Texts (${state.lang})` : 'Texts'
+  if (state.engine === 'eleventy') (d.querySelector('.cms-attr-note') as HTMLElement).hidden = true
   const blocks = d.querySelector('.cms-blocks') as HTMLElement
   for (const [n, r] of [...blockRanges].sort(([a], [b]) => a.localeCompare(b))) {
     const b = document.createElement('button')
@@ -208,6 +238,19 @@ export function openTexts(): void {
     b.textContent = n
     b.addEventListener('click', () => openEditor(n))
     blocks.append(b)
+  }
+  // Eleventy sites: every source file (pages, layouts, data, site settings) can be edited and re-renders the page.
+  if (state.engine === 'eleventy') {
+    ;(d.querySelector('.cms-files') as HTMLElement).hidden = false
+    const list = d.querySelector('.cms-filelist') as HTMLElement
+    for (const f of [...model.keys()].filter((p) => !p.startsWith('content/blocks/') && !p.startsWith('i18n/')).sort()) {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.className = 'cms-btn'
+      b.textContent = f
+      b.addEventListener('click', () => openEditor('page:' + f))
+      list.append(b)
+    }
   }
   const box = d.querySelector('.cms-strings') as HTMLElement
   for (const k of keys) {
@@ -243,10 +286,16 @@ function keepEditInLinks(): void {
   }
 }
 
-export function bindPage(): void {
-  scan()
+export async function bindPage(): Promise<void> {
   // The served page shows the last build; show the local drafts instead.
-  for (const r of ranges) render(r)
+  if (state.engine === 'eleventy') {
+    await liveRender()
+    initLang()
+    scan()
+  } else {
+    scan()
+    for (const r of ranges) render(r)
+  }
   buildPencils()
   placePencils()
   keepEditInLinks()

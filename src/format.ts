@@ -124,7 +124,18 @@ export function setString(yamlText: string, key: string, value: string): string 
 //   i18n/<lang>.yaml                strings
 //   hugo.toml                       read-only: defaultContentLanguage and the [languages.<lang>] tables
 export const SITE_CONFIG = 'hugo.toml'
-export const isSitePath = (p: string) => /^content\/blocks\/[^/]+\.md$/.test(p) || /^i18n\/[^/]+\.ya?ml$/.test(p) || p === SITE_CONFIG
+const isHugoPath = (p: string) => /^content\/blocks\/[^/]+\.md$/.test(p) || /^i18n\/[^/]+\.ya?ml$/.test(p) || p === SITE_CONFIG
+
+// Eleventy-format site (proof of concept, src/eleventy/site.ts): cmsfree.json marks it. The editor loads every source file
+// (pages, layouts, data, blocks, strings) because it renders the whole site in the browser.
+export const ELEVENTY_CONFIG = 'cmsfree.json'
+export const isEleventyPath = (p: string) =>
+  p === ELEVENTY_CONFIG || /^content\/.+\.(md|liquid|html|json)$/.test(p) || /^layouts\/.+\.(liquid|html)$/.test(p) || /^data\/[^/]+\.json$/.test(p) || /^i18n\/[^/]+\.ya?ml$/.test(p)
+
+// Pulled and published: the files of either format (a site has one config file, which decides how the rest is used).
+export const isSitePath = (p: string) => isHugoPath(p) || isEleventyPath(p)
+// The folders and files a pull replaces.
+export const SITE_ROOTS = ['content', 'i18n', 'layouts', 'data', SITE_CONFIG, ELEVENTY_CONFIG]
 
 // defaultContentLanguage of hugo.toml (Hugo's own default is "en").
 export function parseDefaultLang(toml: string | undefined): string {

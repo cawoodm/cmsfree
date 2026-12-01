@@ -28,6 +28,7 @@ export const model = new Map<string, string>()
 export const state = {
   root: null as FileSystemDirectoryHandle | null, // OPFS site folder
   siteKey: '', // per-site key for the settings (host + first path segment on github.io)
+  engine: 'hugo' as 'hugo' | 'eleventy', // eleventy: cmsfree.json; the editor renders the whole site in the browser
   langs: [] as string[], // the [languages.<lang>] tables of hugo.toml (sorted). [] = single-language site
   defaultLang: 'en', // defaultContentLanguage of hugo.toml
   lang: 'en', // language of the page being edited (the default language on a single-language site)

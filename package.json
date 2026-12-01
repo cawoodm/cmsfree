@@ -5,14 +5,21 @@
   "scripts": {
     "dev": "npm run build:examples && vite",
     "dev:multilingual": "npm run build:examples && vite --mode multilingual",
-    "build": "vite build",
+    "build": "vite build && vite build --mode engine",
     "build:examples": "node scripts/build-examples.mjs",
-    "preview": "node scripts/serve-static.mjs samples/example-site/dist 4173"
+    "preview": "node scripts/serve-static.mjs samples/example-site/dist 4173",
+    "build:11ty": "node scripts/build-11ty-samples.mjs",
+    "dev:11ty:example-site": "npm run build:11ty && vite --mode 11ty-example-site",
+    "dev:11ty:example-site-multilingual": "npm run build:11ty && vite --mode 11ty-example-site-multilingual",
+    "dev:11ty:blog": "npm run build:11ty && vite --mode 11ty-blog",
+    "dev:11ty:unfolding": "npm run build:11ty && vite --mode 11ty-unfolding"
   },
   "devDependencies": {
+    "@11ty/eleventy": "4.0.0-alpha.12",
     "vite": "^6.0.0"
   },
   "dependencies": {
+    "@11ty/client": "4.0.0-alpha.12",
     "marked": "^18.3.0"
   }
 }

@@ -3,7 +3,7 @@
 import { model, state, META_PATH } from './state'
 import type { Meta } from './state'
 import { inBatches, listFiles, readTextOrNull, removePath, writeText } from './disk'
-import { SITE_CONFIG, blobSha, blockFile, isSitePath, parseDefaultLang, parseLanguages } from './format'
+import { ELEVENTY_CONFIG, SITE_CONFIG, SITE_ROOTS, blobSha, blockFile, isSitePath, parseDefaultLang, parseLanguages } from './format'
 import { setButtons, setStatus } from './chrome'
 
 const SAVE_DELAY = 1000
@@ -17,6 +17,21 @@ export const stringsPath = (lang: string) => `i18n/${lang}.yaml`
 
 // Languages = the [languages.<lang>] tables of hugo.toml. Default language = its defaultContentLanguage.
 function detectSite(): void {
+  const json = model.get(ELEVENTY_CONFIG)
+  if (json !== undefined) {
+    // Eleventy format: { "languages": [...], "defaultLang": "en" }
+    let c: { languages?: unknown; defaultLang?: unknown } = {}
+    try {
+      c = JSON.parse(json)
+    } catch {
+      /* keep the defaults */
+    }
+    state.engine = 'eleventy'
+    state.langs = Array.isArray(c.languages) ? c.languages.map(String).sort() : []
+    state.defaultLang = typeof c.defaultLang === 'string' ? c.defaultLang : (state.langs[0] ?? 'en')
+    return
+  }
+  state.engine = 'hugo'
   const config = model.get(SITE_CONFIG)
   state.langs = parseLanguages(config)
   state.defaultLang = parseDefaultLang(config)
@@ -25,7 +40,7 @@ function detectSite(): void {
 export async function loadModel(): Promise<void> {
   model.clear()
   state.dirty.clear()
-  const paths = [...(await listFiles('content')), ...(await listFiles('i18n')), SITE_CONFIG].filter(isSitePath)
+  const paths = [...(await listFiles('content')), ...(await listFiles('i18n')), ...(await listFiles('layouts')), ...(await listFiles('data')), SITE_CONFIG, ELEVENTY_CONFIG].filter(isSitePath)
   for (const p of paths) {
     const text = await readTextOrNull(p)
     if (text !== null) model.set(p, text)
@@ -52,7 +67,7 @@ export async function replaceContent(files: Record<string, string>, meta: Meta):
   clearTimeout(timer)
   state.dirty.clear()
   state.savePending = false
-  for (const p of ['content', 'i18n', SITE_CONFIG]) await removePath(p)
+  for (const p of SITE_ROOTS) await removePath(p)
   await inBatches(Object.keys(files), 8, (p) => writeText(p, files[p]))
   await writeMeta(meta)
   await loadModel()

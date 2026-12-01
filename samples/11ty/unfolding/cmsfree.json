@@ -1,0 +1,6 @@
+{
+  "languages": ["en", "de"],
+  "defaultLang": "en",
+  "baseURL": "https://unfolding.pt",
+  "languageNames": { "en": "English", "de": "Deutsch" }
+}

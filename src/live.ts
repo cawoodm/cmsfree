@@ -1,0 +1,98 @@
+// Live rendering for Eleventy-format sites (proof of concept): renders the whole site from the in-memory model with
+// Eleventy in the browser and swaps the current page's <body> for the result, so every edit (blocks, strings, page files,
+// layouts) shows at once, exactly as the site's build will render it.
+import { model } from './state'
+import { setStatus } from './chrome'
+import { updateStatus } from './store'
+
+declare const __CMSFREE_ENGINE_DEV__: string
+
+interface BuiltPage {
+  url: string | false
+  inputPath: string
+  content: string
+}
+type Engine = { buildSite(files: Record<string, string>): Promise<BuiltPage[]> }
+
+// cms.js's own URL, read while the script runs: dist/cms-engine.js sits next to it.
+const scriptSrc = (document.currentScript as HTMLScriptElement | null)?.src || ''
+let engine: Promise<Engine> | null = null
+
+// The engine (Eleventy + Liquid + Markdown) is a separate file, loaded only in edit mode.
+function loadEngine(): Promise<Engine> {
+  if (!engine) {
+    const url = import.meta.env.DEV ? `/@fs/${__CMSFREE_ENGINE_DEV__}` : new URL('cms-engine.js', scriptSrc || location.href).href
+    engine = import(/* @vite-ignore */ url) as Promise<Engine>
+  }
+  return engine
+}
+
+// The page of the build for a URL path ("/repo/en/" when the site is served from /repo/): the longest page URL the path ends with.
+function pageFor(pages: BuiltPage[], pathname: string): BuiltPage | undefined {
+  const path = pathname.replace(/index\.html$/, '').replace(/([^/])$/, '$1/')
+  let best: BuiltPage | undefined
+  for (const p of pages) if (p.url && path.endsWith(p.url) && (!best || p.url.length > (best.url as string).length)) best = p
+  return best
+}
+
+const isCms = (n: Node) => n instanceof Element && (/^cms-/.test(n.id) || [...n.classList].some((c) => c.startsWith('cms-')))
+
+export let pages: BuiltPage[] = []
+let running: Promise<boolean> | null = null
+let again = false
+
+// Rebuilds the site and replaces this page's body (cmsfree's own elements stay). Returns false on a template error.
+export function liveRender(): Promise<boolean> {
+  if (running) {
+    again = true
+    return running
+  }
+  running = (async () => {
+    let ok = false
+    do {
+      again = false
+      ok = await renderOnce()
+    } while (again)
+    running = null
+    return ok
+  })()
+  return running
+}
+
+let lastError = ''
+async function renderOnce(): Promise<boolean> {
+  const t = performance.now()
+  try {
+    const { buildSite } = await loadEngine()
+    pages = await buildSite(Object.fromEntries(model))
+  } catch (err) {
+    // Eleventy wraps the real problem ("no block NOPE.md") in "Having trouble writing …": report the innermost cause.
+    let e = err as { message: string; originalError?: unknown; cause?: unknown }
+    while (e.originalError || e.cause) e = (e.originalError ?? e.cause) as typeof e
+    lastError = e.message.split('\n')[0]
+    setStatus('Template error: ' + lastError)
+    console.warn('cmsfree: site build failed', err)
+    return false
+  }
+  const page = pageFor(pages, location.pathname)
+  if (!page) {
+    setStatus(`This URL (${location.pathname}) is not a page of the site.`)
+    return false
+  }
+  const doc = new DOMParser().parseFromString(page.content, 'text/html')
+  document.title = doc.title
+  if (doc.documentElement.lang) document.documentElement.lang = doc.documentElement.lang
+  // Scripts parsed by DOMParser never run, so the site's own scripts (and the cms.js loader) are not started again.
+  const kept = [...document.body.childNodes].filter(isCms)
+  const padding = document.body.style.paddingTop
+  for (const a of [...document.body.attributes]) if (a.name !== 'style') document.body.removeAttribute(a.name)
+  for (const a of [...doc.body.attributes]) if (a.name !== 'style') document.body.setAttribute(a.name, a.value)
+  document.body.replaceChildren(...doc.body.childNodes, ...kept)
+  document.body.style.paddingTop = padding
+  if (lastError) {
+    lastError = ''
+    void updateStatus()
+  }
+  console.debug(`cmsfree: rendered ${pages.length} pages in ${Math.round(performance.now() - t)} ms`)
+  return true
+}

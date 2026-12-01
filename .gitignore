@@ -7,3 +7,4 @@ samples/*/static/cms.js
 samples/*/public/
 samples/*/resources/
 .hugo_build.lock
+samples/11ty/*/dist/

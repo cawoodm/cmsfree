@@ -51,6 +51,10 @@ Setup link: the settings dialog builds `<page>?edit#cmsfree=<base64url JSON of o
 - `chrome.ts`: injected `cms-` CSS (sites ship no cms CSS), bar, dialog helper, launcher, edit-mode entry/exit. It gets its button handlers through the injected `barActions` object so it never imports store/github/page.
 - `cms.ts`: boot and wiring (settings, pull/resync, publish, zip download).
 
+### Eleventy format (proof of concept)
+
+`docs/ELEVENTY.md`. A site with `cmsfree.json` (instead of `hugo.toml`) is rendered **in the browser**: `src/eleventy/site.ts` (`configureSite`: virtual templates from the file map, `cms_block`/`cms_items`/`cms_text`/`cms_page` shortcodes, `t` and `rel` filters) is shared by the browser engine (`src/eleventy/browser.ts` -> `dist/cms-engine.js`, `@11ty/client`, imported by `src/live.ts` only in edit mode) and the Node build (`scripts/build-11ty.mjs`, `@11ty/eleventy`). Both pinned to 4.0.0-alpha.12. `state.engine` is `'eleventy'`; `page.ts` then re-renders via `liveRender()` (whole site, swap `<body>`) instead of per-range `format.ts` rendering, and `page:<path>` keys edit whole files. Samples: `samples/11ty/*` (`npm run build:11ty`, `npm run dev:11ty:<name>`; the dev server serves `/__cmsfree/site.json` so no GitHub is needed). The engine build needs `esbuild.keepNames` (Eleventy checks `constructor.name`); dev excludes `@11ty/client` from pre-bundling for the same reason.
+
 ## Code style
 
 - Codified in `.prettierrc`. English identifiers and comments.

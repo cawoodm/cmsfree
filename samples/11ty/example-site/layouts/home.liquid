@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="{{ lang | default: defaultLang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ "title" | t }}</title>
+  <meta name="description" content="{{ "meta_description" | t }}">
+  <link rel="stylesheet" href="{{ "/css/site.css" | rel }}">
+</head>
+<body>
+  <header class="site-header">
+    <a href="#home" class="brand">{% cms_text "brand" %}</a>
+    <nav>
+      <a href="#about">{% cms_text "menu_about" %}</a>
+      <a href="#services">{% cms_text "menu_services" %}</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="home" class="hero">
+      {% cms_block "HERO.md" %}
+    </section>
+
+    <section id="about" class="about">
+      {% cms_block "ABOUT.md" %}
+    </section>
+
+    <section id="services" class="services">
+      <h2>{% cms_text "services_title" %}</h2>
+      <ol class="cards">{% cms_items "SERVICES.md" %}</ol>
+    </section>
+  </main>
+
+  <footer class="site-footer">{% cms_text "footer" %}</footer>
+
+  <script src="{{ "/cms.js" | rel }}"></script>
+</body>
+</html>

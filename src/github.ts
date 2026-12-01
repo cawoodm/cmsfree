@@ -2,7 +2,7 @@
 // publish (changed files -> one commit via the Git Data API) and build status polling.
 // No storage and no page access: callers pass files in and get results back.
 import { dialog } from './chrome'
-import { SITE_CONFIG, blobSha, isSitePath } from './format'
+import { ELEVENTY_CONFIG, SITE_CONFIG, blobSha, isSitePath } from './format'
 import { SETTINGS_PREFIX } from './state'
 import type { Meta, Settings } from './state'
 
@@ -377,7 +377,7 @@ async function readTree(s: Settings, commit: string): Promise<{ tree: string; fi
     if (p && isSitePath(p)) files[p] = e.sha
   }
   // A wrong Site folder would pull nothing and silently keep the local copy: stop and name the folders that have a hugo.toml.
-  if (!files[SITE_CONFIG]) {
+  if (!files[SITE_CONFIG] && !files[ELEVENTY_CONFIG]) {
     const dirs = (t.tree as { path: string }[]).filter((e) => e.path === SITE_CONFIG || e.path.endsWith('/' + SITE_CONFIG)).map((e) => e.path.slice(0, -SITE_CONFIG.length - 1) || '(repo root)')
     const where = s.subdir ? `folder "${s.subdir}"` : 'the repo root'
     throw new NoSiteError(`No ${SITE_CONFIG} in ${where} of ${s.owner}/${s.repo}. ` + (dirs.length ? `Set the Site folder to: ${dirs.join(' or ')}` : 'This is not a Hugo site.'))

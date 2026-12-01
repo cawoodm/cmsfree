@@ -1,0 +1,111 @@
+@import "tailwindcss";
+/* Classes in the page template and the shared partials. */
+@source "../../layouts";
+
+@font-face {
+  font-family: "Lato";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/lato-400-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Lato";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/lato-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* Playfair Display is a variable font: one file covers weights 400-900. */
+@font-face {
+  font-family: "Playfair Display";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("../fonts/playfair-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Playfair Display";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("../fonts/playfair-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@theme {
+  --color-primary: #4e6e54;
+  --color-secondary: #d27d6b;
+  --color-sand: #f8f4e3;
+  --color-ink: #3d3d3d;
+  --color-mist: #cacccb;
+  --font-sans: "Lato", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Playfair Display", ui-serif, Georgia, serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    /* Keep anchored sections clear of the sticky header. */
+    scroll-padding-top: 5rem;
+  }
+  body {
+    @apply bg-sand font-sans text-ink leading-[1.8];
+  }
+  h1, h2, h3, h4 {
+    @apply font-serif text-primary;
+  }
+}
+
+/* Legal notice and privacy policy dialogs, with long-form text inside. */
+@layer components {
+  .legal-dialog {
+    @apply m-auto w-[min(48rem,calc(100%-2rem))] max-h-[85vh] overflow-y-auto rounded-2xl bg-sand p-6 md:p-10 text-ink;
+  }
+  .legal-dialog::backdrop { background: rgb(61 61 61 / .6); }
+  .legal h2 { @apply mb-8 text-3xl font-bold; }
+  .legal h3 { @apply mt-10 mb-4 text-2xl font-bold md:text-3xl; }
+  .legal h4 { @apply mt-8 mb-2 text-xl tracking-wider text-secondary; }
+  .legal p { @apply mb-4; }
+  .legal ul { @apply mb-4 list-disc pl-6; }
+  .legal a { @apply text-primary underline; }
+}
+
+/* Hero text fades in on load. */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(1.5rem); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rise { animation: rise 1s ease-out both; }
+  .rise-delay { animation-delay: .5s; }
+}
+
+/* Markdown blocks rendered from content/ into www/index.html. */
+@layer components {
+  .md-hero h1 { @apply font-serif text-3xl font-bold text-white; }
+  .md-hero p + p { @apply mt-4; }
+
+  .md-welcome h2 { @apply mt-8 mb-3 text-xl tracking-wider text-primary; }
+  .md-welcome h2:first-child { @apply mt-0; }
+  .md-welcome p { @apply mb-4; }
+
+  .md-card p { @apply mb-4; }
+  .md-card p:last-child { @apply mb-0; }
+
+  /* One numbered grid item per "### " section of services.md. */
+  .md-services { counter-reset: service; }
+  .md-services > li { @apply flex gap-5; counter-increment: service; }
+  .md-services > li::before {
+    @apply flex size-10 shrink-0 items-center justify-center rounded bg-mist/40 font-serif text-lg text-primary;
+    content: counter(service);
+    /* Empty alt text keeps the number out of the accessibility tree where supported. */
+    content: counter(service) / "";
+  }
+  .md-services h3 { @apply mb-1 text-sm uppercase tracking-[0.2em] text-secondary; }
+
+  .md-address a { @apply underline; }
+}

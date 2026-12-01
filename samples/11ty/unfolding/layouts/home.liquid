@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ "title" | t }}</title>
+  <meta name="description" content="{{ "meta_description" | t }}">
+  <meta name="keywords" content="{{ "keywords" | t }}">
+  <meta property="og:title" content="{{ "title" | t }}">
+  <meta property="og:description" content="{{ "meta_description" | t }}">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="{{ lang }}">
+  <link rel="canonical" href="{{ site.baseURL }}{{ page.url }}">
+  {%- for l in languages %}
+  <link rel="alternate" hreflang="{{ l }}" href="{{ site.baseURL }}/{{ l }}/">
+  {%- endfor %}
+  <meta property="og:url" content="{{ site.baseURL }}{{ page.url }}">
+  <link rel="icon" type="image/webp" href="{{ "/images/favicon.webp" | rel }}">
+  <link rel="stylesheet" href="{{ "/css/site.css" | rel }}">
+</head>
+<body>
+  <a href="#welcome" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-2">{% cms_text "skip_link" %}</a>
+
+  <header class="sticky top-0 z-40 bg-secondary text-white shadow">
+    <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+      <a href="#home" class="flex items-center gap-2 font-serif text-xl font-bold sm:gap-3 sm:text-2xl"><img src="{{ "/images/symbol-white.svg" | rel }}" alt="" width="51" height="32" class="h-7 w-auto sm:h-8">{% cms_text "pagetitle" %}</a>
+      <nav aria-label="{{ "nav_label" | t }}" data-menu class="absolute inset-x-0 top-full hidden bg-secondary px-4 pb-4 md:static md:ml-auto md:mr-6 md:block md:bg-transparent md:p-0">
+        <ul class="flex flex-col gap-2 text-sm uppercase tracking-wider md:flex-row md:gap-8"><li><a href="#home" class="block aria-[current]:font-bold rounded px-1 py-0.5 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">{% cms_text "menu_home" %}</a></li><li><a href="#about-me" class="block aria-[current]:font-bold rounded px-1 py-0.5 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">{% cms_text "menu_about" %}</a></li><li><a href="#contact" class="block aria-[current]:font-bold rounded px-1 py-0.5 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">{% cms_text "menu_contact" %}</a></li></ul>
+      </nav>
+      <div class="flex items-center gap-4">
+        <details data-lang-menu class="relative">
+          <summary aria-label="{{ "language_label" | t }}" class="block cursor-pointer list-none rounded p-1 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white [&::-webkit-details-marker]:hidden"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z"/></svg></summary>
+          <ul class="absolute right-0 top-full mt-2 min-w-36 overflow-hidden rounded-lg bg-sand py-1 text-sm text-ink shadow-lg">{% for l in languages %}{% if l == lang %}<li><span aria-current="true" lang="{{ l }}" class="block px-4 py-2 font-bold">{{ site.languageNames[l] }}</span></li>{% else %}<li><a href="{{ "/" | append: l | append: "/" | rel }}" hreflang="{{ l }}" lang="{{ l }}" class="block px-4 py-2 hover:bg-mist/40">{{ site.languageNames[l] }}</a></li>{% endif %}{% endfor %}</ul>
+        </details>
+        <button type="button" data-menu-toggle aria-expanded="false" aria-label="{{ "menu_button" | t }}" class="rounded p-1 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:hidden"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="home" class="relative isolate flex min-h-[85vh] items-center overflow-hidden bg-secondary">
+      <img src="{{ "/images/beach-1024.webp" | rel }}" srcset="{{ "/images/beach-576.webp" | rel }} 576w, {{ "/images/beach-976.webp" | rel }} 976w, {{ "/images/beach-1024.webp" | rel }} 1024w" sizes="100vw" alt="" class="absolute inset-0 -z-20 size-full object-cover">
+      <div class="absolute inset-0 -z-10 bg-secondary/75"></div>
+      <div class="mx-auto w-full max-w-6xl px-4 py-24">
+        <div class="md-hero rise max-w-2xl text-lg text-white">
+          {% cms_block "HERO.md" %}
+        </div>
+      </div>
+    </section>
+
+    <section id="welcome" class="relative bg-secondary pb-16">
+      <div class="mx-auto max-w-6xl px-4">
+        <img src="{{ "/images/about-1600.webp" | rel }}" srcset="{{ "/images/about-576.webp" | rel }} 576w, {{ "/images/about-976.webp" | rel }} 976w, {{ "/images/about-1600.webp" | rel }} 1600w" sizes="(min-width: 1152px) 1152px, 100vw" alt="{{ "welcome_image_alt" | t }}" loading="lazy" class="aspect-[3/2] w-full rounded-2xl object-cover md:aspect-[2/1]">
+        <div class="mt-8 rounded-2xl bg-sand p-6 text-primary shadow-lg md:mt-12 md:p-14">
+          <div class="md-welcome mx-auto max-w-3xl text-[15px]">
+          {% cms_block "WELCOME.md" %}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="services" aria-labelledby="services-title" class="py-20">
+      <div class="mx-auto max-w-6xl px-4">
+        <p class="text-center">{% cms_text "services_eyebrow" %}</p>
+        <h2 id="services-title" class="mb-12 text-center text-3xl font-bold md:text-4xl">{% cms_text "services_title" %}</h2>
+        <ol class="md-services grid gap-x-16 gap-y-10 text-[15px] md:grid-flow-col md:grid-cols-2 md:grid-rows-5">
+        {% cms_items "SERVICES.md" %}
+        </ol>
+        <p class="mt-16 text-center italic"><em>{% cms_text "services_footer" %}</em></p>
+      </div>
+    </section>
+
+    <section id="journey" aria-labelledby="journey-title" class="bg-primary py-16">
+      <div class="mx-auto max-w-5xl px-4">
+        <h2 id="journey-title" class="mb-8 text-center text-3xl font-bold !text-sand md:text-4xl">{% cms_text "journey_title" %}</h2>
+        <div class="md-card rounded-2xl bg-white p-6 text-[15px] shadow-lg md:p-12">
+          {% cms_block "JOURNEY.md" %}
+        </div>
+      </div>
+    </section>
+
+    <section id="about-me" aria-labelledby="about-title" class="py-20">
+      <div class="mx-auto max-w-5xl px-4">
+        <h2 id="about-title" class="mb-10 text-center text-3xl font-bold md:text-4xl">{% cms_text "about_title" %}</h2>
+        <article class="overflow-hidden rounded-2xl bg-white shadow-lg">
+          <img src="{{ "/images/antonia-900.webp" | rel }}" srcset="{{ "/images/antonia-480.webp" | rel }} 480w, {{ "/images/antonia-900.webp" | rel }} 900w" sizes="(min-width: 1056px) 992px, calc(100vw - 2rem)" alt="{{ "about_image_alt" | t }}" loading="lazy" class="aspect-square w-full object-cover">
+          <div class="md-card p-6 md:p-10">
+            <h3 class="text-2xl font-bold">{% cms_text "about_name" %}</h3>
+            <p class="mb-4 text-sm tracking-wider text-secondary">{% cms_text "about_role" %}</p>
+            {% cms_block "ABOUT.md" %}
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="contact" class="pb-20">
+      <h2 class="sr-only">{% cms_text "contact_title" %}</h2>
+      <div class="mx-auto flex max-w-5xl flex-wrap justify-center gap-4 px-4">
+        <a href="https://wa.me/351914662061" target="_blank" rel="noopener noreferrer" aria-label="{{ "whatsapp_aria" | t }}" class="rounded-full bg-primary px-8 py-3 text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{% cms_text "whatsapp_label" %}</a>
+        <a href="mailto:antoniasenn@hotmail.com" class="rounded-full bg-secondary px-8 py-3 text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary">{% cms_text "email_label" %}</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bg-primary py-12 text-sand">
+    <div class="mx-auto grid max-w-6xl gap-10 px-4 sm:grid-cols-2 lg:grid-cols-4">
+      <p class="font-serif text-3xl font-bold">unfolding.pt</p>
+      <div>
+        <h2 class="mb-3 font-serif text-xl !text-sand">{% cms_text "footer_contact_title" %}</h2>
+        <address class="md-address not-italic">{% cms_block "FOOTER-CONTACT.md" %}</address>
+      </div>
+      <div>
+        <h2 class="mb-3 font-serif text-xl !text-sand">{% cms_text "footer_nav_title" %}</h2>
+        <ul><li><a href="#home" class="hover:underline">{% cms_text "menu_home" %}</a></li><li><a href="#about-me" class="hover:underline">{% cms_text "menu_about" %}</a></li><li><a href="#services" class="hover:underline">{% cms_text "menu_services" %}</a></li><li><a href="#contact" class="hover:underline">{% cms_text "menu_contact" %}</a></li><li><a href="#legal-notice" class="hover:underline">{% cms_text "legal_notice_label" %}</a></li><li><a href="#privacy" class="hover:underline">{% cms_text "privacy_label" %}</a></li></ul>
+      </div>
+      <div>
+        <h2 class="mb-3 font-serif text-xl !text-sand">{% cms_text "footer_social_title" %}</h2>
+        <ul>
+          <li><a href="https://www.facebook.com/share/1K8SRBBprX/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 hover:underline"><svg class="size-5" viewBox="0 -416 448 448" fill="currentColor" aria-hidden="true"><path d="M448 -368V-16C448 10.5 426.5 32 400 32H314.7V-145.2H375.3L384 -212.8H314.7V-256C314.7 -275.6 320.1 -288.9 348.2 -288.9H384V-349.3C377.8 -350.1 356.6 -352 331.8 -352C280.2 -352 244.8 -320.5 244.8 -262.6V-212.7H184V-145.1H244.9V32H48C21.5 32 0 10.5 0 -16V-368C0 -394.5 21.5 -416 48 -416H400C426.5 -416 448 -394.5 448 -368z"/></svg>Facebook</a></li>
+          <li><a href="https://www.instagram.com/unfoldingportugal/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 hover:underline"><svg class="size-5" viewBox="0 0 448 512" fill="currentColor" aria-hidden="true"><path d="M224.1 141c-63.6 0-114.9 51.3-114.9 114.9s51.3 114.9 114.9 114.9S339 319.5 339 255.9 287.7 141 224.1 141zm0 189.6c-41.1 0-74.7-33.5-74.7-74.7s33.5-74.7 74.7-74.7 74.7 33.5 74.7 74.7-33.6 74.7-74.7 74.7zm146.4-194.3c0 14.9-12 26.8-26.8 26.8-14.9 0-26.8-12-26.8-26.8s12-26.8 26.8-26.8 26.8 12 26.8 26.8zm76.1 27.2c-1.7-35.9-9.9-67.7-36.2-93.9-26.2-26.2-58-34.4-93.9-36.2-37-2.1-147.9-2.1-184.9 0-35.8 1.7-67.6 9.9-93.9 36.1s-34.4 58-36.2 93.9c-2.1 37-2.1 147.9 0 184.9 1.7 35.9 9.9 67.7 36.2 93.9s58 34.4 93.9 36.2c37 2.1 147.9 2.1 184.9 0 35.9-1.7 67.7-9.9 93.9-36.2 26.2-26.2 34.4-58 36.2-93.9 2.1-37 2.1-147.8 0-184.8zM398.8 388c-7.8 19.6-22.9 34.7-42.6 42.6-29.5 11.7-99.5 9-132.1 9s-102.7 2.6-132.1-9c-19.6-7.8-34.7-22.9-42.6-42.6-11.7-29.5-9-99.5-9-132.1s-2.6-102.7 9-132.1c7.8-19.6 22.9-34.7 42.6-42.6 29.5-11.7 99.5-9 132.1-9s102.7-2.6 132.1 9c19.6 7.8 34.7 22.9 42.6 42.6 11.7 29.5 9 99.5 9 132.1s2.7 102.7-9 132.1z"/></svg>Instagram</a></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+
+  <dialog id="legal-notice" aria-label="{{ "legal_notice_label" | t }}" class="legal-dialog">
+    <form method="dialog" class="flex justify-end"><button class="rounded-full bg-primary px-5 py-1.5 text-sm text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{% cms_text "close_label" %}</button></form>
+    <div class="legal">{% cms_block "LEGAL-NOTICE.md" %}</div>
+  </dialog>
+
+  <dialog id="privacy" aria-label="{{ "privacy_label" | t }}" class="legal-dialog">
+    <form method="dialog" class="flex justify-end"><button class="rounded-full bg-primary px-5 py-1.5 text-sm text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{% cms_text "close_label" %}</button></form>
+    <div class="legal">{% cms_block "PRIVACY.md" %}</div>
+  </dialog>
+
+  <script type="module" src="{{ "/js/main.js" | rel }}"></script>
+  <!-- cmsfree editor: loaded only with ?edit or in a browser that has edited before, so visitors never download it -->
+  <script>
+    try {
+      if (new URLSearchParams(location.search.toLowerCase()).has('edit') || localStorage.getItem('cmsfree:editor') === '1') {
+        const cms = document.createElement('script');
+        cms.src = '{{ "/cms.js" | rel }}';
+        document.body.append(cms);
+      }
+    } catch {}
+  </script>
+</body>
+</html>

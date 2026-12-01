@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -10,16 +10,39 @@ const cmsEntry = resolve(repoRoot, 'src/cms.ts').replace(/\\/g, '/')
 // The sample sites in samples/ (sources + built dist/) are dev data, not engine source: chokidar
 // must see them so Vite's static-file cache stays valid, but they must never trigger HMR/reload.
 const samplesDir = resolve(repoRoot, 'samples')
+const engineEntry = resolve(repoRoot, 'src/eleventy/browser.ts').replace(/\\/g, '/')
+
+// Eleventy-format samples (proof of concept): `vite --mode 11ty-<name>` serves samples/11ty/<name>/dist.
+const eleventySite = (mode: string) => (mode.startsWith('11ty-') ? resolve(samplesDir, '11ty', mode.slice(5)) : null)
+
+// The source files of an Eleventy-format site (what the editor pulls from GitHub), for the dev server.
+function siteFiles(dir: string): Record<string, string> {
+  const files: Record<string, string> = {}
+  const walk = (rel: string) => {
+    for (const e of readdirSync(resolve(dir, rel), { withFileTypes: true })) {
+      const p = rel ? `${rel}/${e.name}` : e.name
+      if (e.isDirectory()) {
+        if (!['static', 'dist', 'assets', 'node_modules'].includes(p)) walk(p)
+      } else if (/^(cmsfree\.json|content\/.+\.(md|liquid|html|json)|layouts\/.+\.(liquid|html)|data\/[^/]+\.json|i18n\/[^/]+\.ya?ml)$/.test(p))
+        files[p] = readFileSync(resolve(dir, p), 'utf8')
+    }
+  }
+  walk('')
+  return files
+}
 
 // IMPORTANT: nothing here is required at RUNTIME. Sites copy the built dist/cms.js
 // into their own repo (static/cms.js). Vite is only a dev convenience (serves the
 // rendered example, hot-swaps cms.ts) and the cms.js bundler.
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode }) => mode === 'engine' ? engineBuild : ({
   // `npm run build:examples` renders the example sites; `--mode multilingual` serves the one with a folder per page (/en/, /de/).
-  root: resolve(samplesDir, mode === 'multilingual' ? 'example-site-multilingual/dist' : 'example-site/dist'),
+  root: eleventySite(mode) ? resolve(eleventySite(mode)!, 'dist') : resolve(samplesDir, mode === 'multilingual' ? 'example-site-multilingual/dist' : 'example-site/dist'),
   publicDir: false,
   // Shown in the editor's "?" dialog (src/chrome.ts).
-  define: { __CMSFREE_VERSION__: JSON.stringify(version) },
+  define: { __CMSFREE_VERSION__: JSON.stringify(version), __CMSFREE_ENGINE_DEV__: JSON.stringify(engineEntry) },
+
+  // esbuild's dev pre-bundling breaks @11ty/client ("missing or invalid `config` argument"): serve its ES modules as they are.
+  optimizeDeps: { exclude: ['@11ty/client'] },
 
   server: {
     // Allow importing src/cms.ts, which lives OUTSIDE the dev root.
@@ -41,6 +64,21 @@ export default defineConfig(({ mode }) => ({
       // ctx.file uses "/" on every OS, resolve() uses "\" on Windows.
       handleHotUpdate(ctx) {
         if (ctx.file.startsWith(samplesDir.replace(/\\/g, '/') + '/')) return []
+      },
+      // Eleventy samples: the site's source files, so the editor can run without GitHub (src/cms.ts openDevSource).
+      configureServer(server) {
+        // A page that adds cms.js from a script (the loader that skips it for visitors) gets the TypeScript entry too.
+        server.middlewares.use((req, res, next) => {
+          if (!/\/cms\.js(\?|$)/.test(req.url ?? '')) return next()
+          res.setHeader('Content-Type', 'text/javascript')
+          res.end(`import(${JSON.stringify('/@fs/' + cmsEntry)})`)
+        })
+        const dir = eleventySite(mode)
+        if (!dir) return
+        server.middlewares.use('/__cmsfree/site.json', (_req, res) => {
+          res.setHeader('Content-Type', 'application/json')
+          res.end(JSON.stringify({ name: mode.slice(5), files: siteFiles(dir) }))
+        })
       },
     },
     {
@@ -67,3 +105,18 @@ export default defineConfig(({ mode }) => ({
     },
   },
 }))
+
+// `vite build --mode engine`: the Eleventy engine for live rendering, dist/cms-engine.js (an ES module that cms.js imports
+// in edit mode only). Sites copy it next to cms.js.
+const engineBuild = defineConfig({
+  publicDir: false,
+  // Eleventy checks class names (constructor.name === "TemplateConfig"): minification must keep them.
+  esbuild: { keepNames: true },
+  build: {
+    outDir: resolve(repoRoot, 'dist'),
+    emptyOutDir: false,
+    copyPublicDir: false,
+    lib: { entry: resolve(repoRoot, 'src/eleventy/browser.ts'), formats: ['es'], fileName: () => 'cms-engine.js' },
+    rollupOptions: { output: { inlineDynamicImports: true } },
+  },
+})

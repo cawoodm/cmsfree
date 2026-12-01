@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="{{ defaultLang }}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{%- if page.url == "/" %}{{ site.title }}{% else %}{{ title }} · {{ site.title }}{%- endif %}</title>
+    <meta name="description" content="{{ description | default: site.tagline }}" />
+    <link rel="stylesheet" href="{{ "/css/site.css" | rel }}" />
+  </head>
+  <body class="kind-{{ kind }}">
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="{{ "/" | rel }}">{{ site.title }}</a>
+        <nav>
+          {%- for item in site.menu %}
+            {%- assign current = false %}
+            {%- if page.url == item.url %}{%- assign current = true %}{% elsif item.url != "/" and page.url contains item.url %}{%- assign current = true %}{%- endif %}
+            <a href="{{ item.url | rel }}"{%- if current %} aria-current="page"{%- endif %}>{{ item.name }}</a>
+          {%- endfor %}
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap">
+      {{ content }}
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">© {{ "now" | date: "%Y" }} {{ site.author }} · {{ site.tagline }}</div>
+    </footer>
+    <script src="{{ "/cms.js" | rel }}"></script>
+  </body>
+</html>

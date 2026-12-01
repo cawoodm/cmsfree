@@ -33,7 +33,6 @@ import {
 } from './github'
 import { download, zip } from './zip'
 import { changedFiles, flush, loadModel, readMeta, replaceContent, updateStatus, writeMeta } from './store'
-import { blobSha } from './format'
 import { bindPage, initLang, openPages, openTexts, rangeCounts, renderAll } from './page'
 
 let stopWatch: (() => void) | null = null
@@ -287,24 +286,6 @@ function warnIfNoBlocks(): void {
   ])
 }
 
-// DEV ONLY (npm run dev …): the Vite dev server hands out the sample site's source files, so the editor works without
-// GitHub. The first load (or ?edit&reset) copies the files on disk into the browser; edits then autosave there as usual.
-// Returns false when there is no such source.
-async function openDevSource(): Promise<boolean> {
-  if (!import.meta.env.DEV) return false
-  const res = await fetch('/__cmsfree/site.json').catch(() => null)
-  if (!res?.ok) return false
-  const { name, files } = (await res.json()) as { name: string; files: Record<string, string> }
-  state.root = await opfsSiteRoot('dev__' + name)
-  const meta = { commit: 'dev', tree: 'dev', files: {} as Record<string, string> }
-  for (const [p, t] of Object.entries(files)) meta.files[p] = await blobSha(t)
-  state.base = await readMeta()
-  if (!state.base || new URLSearchParams(location.search).has('reset')) await replaceContent(files, meta)
-  else await loadModel()
-  setButtons({ texts: true, download: true, gear: true })
-  return true
-}
-
 async function boot(): Promise<void> {
   if (!isEditMode()) {
     // View mode: dormant, except a returning editor gets a re-entry pencil.
@@ -317,9 +298,9 @@ async function boot(): Promise<void> {
   const link = importSetupLink()
   if (link === 'invalid')
     showError('Setup link not valid', ['The link is damaged or incomplete (owner and repository are needed), so its settings were not used.', 'Ask for a new link, or enter the settings with ⚙.'])
-  if (!(await openDevSource())) await openSite(link === 'imported')
+  await openSite(link === 'imported')
   if (!model.size) {
-    setStatus('No site files (content/blocks/*.md, i18n/*.yaml) found in the repo.', { label: 'Re-sync', onClick: () => void resync() })
+    setStatus('No site files (cmsfree.json, content/, layouts/, data/, i18n/) found in the repo.', { label: 'Re-sync', onClick: () => void resync() })
     return
   }
   rememberEditor()
@@ -333,7 +314,7 @@ async function boot(): Promise<void> {
     }
   })
   await updateStatus()
-  if (state.base?.commit !== 'dev') watchRemote()
+  watchRemote()
 }
 
 if (document.readyState === 'loading') {

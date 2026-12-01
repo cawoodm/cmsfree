@@ -1,11 +1,13 @@
 # Changelog
 
-## 6.0.0 (unreleased)
+## 6.0.0 (2026-12-01)
 
 - **Breaking: Hugo support removed; Eleventy is the only format** (`docs/ELEVENTY.md`). The `hugo/` partials, the Hugo samples, `docs/FORMAT.md`, `hugo.toml` handling and the per-range page patching are gone. A site is a folder with `cmsfree.json`; a pull without it fails. Samples moved from `samples/11ty/<name>` to `samples/<name>`; scripts: `dev`, `dev:multilingual`, `dev:blog`, `dev:unfolding`, `build:samples`.
 - **Live rendering.** The editor renders the whole site in the browser with Eleventy (`cms-engine.js`, loaded in edit mode only), so every edit shows at once: blocks, strings (also in `<title>` and attributes), page files, layouts and data. The Texts panel also edits those files.
 - **Download the site**: the bar's ⤓ button zips the built pages (unpublished edits included, now mirrored into `.cmsfree/build/` after every build) plus `static/` from GitHub, as the site's build would lay them out. `zip()` takes bytes and stores files deflate cannot shrink.
 - **New page, delete, page editor.** Shortcodes `cms_field` (a front-matter field, double-click edits it) and `cms_list` … `cms_end` (a list of pages: ＋ New and 🗑 per item). The **Pages** panel and the page editor (title, date, description, draft, Markdown body) edit with live render. Deleting a page is published as a deletion; a pull keeps a local delete.
+- Each list item also gets ✎ (opens its page editor). On-page buttons are 66% opaque until hovered.
+- **Dev mode is a real site**: `npm run dev*` no longer hands the sample files to the editor (`/__cmsfree/site.json` and `?edit&reset` are gone); the editor pulls from GitHub and shows every button (↓, ↑, ⚙).
 - **`?edit&cms-url=/posts/new-post/`** shows a page that is not deployed yet from the in-memory build; links in edit mode and ＋ New go there.
 
 ## 5.0.0 (2026-11-25)

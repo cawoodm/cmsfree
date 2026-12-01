@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite'
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -16,22 +16,6 @@ const engineEntry = resolve(repoRoot, 'src/eleventy/browser.ts').replace(/\\/g, 
 const sampleByMode: Record<string, string> = { multilingual: 'example-site-multilingual', blog: 'blog', unfolding: 'unfolding' }
 const sampleName = (mode: string) => sampleByMode[mode] ?? 'example-site'
 const sampleDir = (mode: string) => resolve(samplesDir, sampleName(mode))
-
-// The source files of an Eleventy-format site (what the editor pulls from GitHub), for the dev server.
-function siteFiles(dir: string): Record<string, string> {
-  const files: Record<string, string> = {}
-  const walk = (rel: string) => {
-    for (const e of readdirSync(resolve(dir, rel), { withFileTypes: true })) {
-      const p = rel ? `${rel}/${e.name}` : e.name
-      if (e.isDirectory()) {
-        if (!['static', 'dist', 'assets', 'node_modules'].includes(p)) walk(p)
-      } else if (/^(cmsfree\.json|content\/.+\.(md|liquid|html|json)|layouts\/.+\.(liquid|html)|data\/[^/]+\.json|i18n\/[^/]+\.ya?ml)$/.test(p))
-        files[p] = readFileSync(resolve(dir, p), 'utf8')
-    }
-  }
-  walk('')
-  return files
-}
 
 // IMPORTANT: nothing here is required at RUNTIME. Sites copy the built dist/cms.js
 // into their own repo (static/cms.js). Vite is only a dev convenience (serves the
@@ -66,18 +50,12 @@ export default defineConfig(({ mode }) => mode === 'engine' ? engineBuild : ({
       handleHotUpdate(ctx) {
         if (ctx.file.startsWith(samplesDir.replace(/\\/g, '/') + '/')) return []
       },
-      // The site's source files, so the editor can run without GitHub (src/cms.ts openDevSource).
       configureServer(server) {
         // A page that adds cms.js from a script (the loader that skips it for visitors) gets the TypeScript entry too.
         server.middlewares.use((req, res, next) => {
           if (!/\/cms\.js(\?|$)/.test(req.url ?? '')) return next()
           res.setHeader('Content-Type', 'text/javascript')
           res.end(`import(${JSON.stringify('/@fs/' + cmsEntry)})`)
-        })
-        const dir = sampleDir(mode)
-        server.middlewares.use('/__cmsfree/site.json', (_req, res) => {
-          res.setHeader('Content-Type', 'application/json')
-          res.end(JSON.stringify({ name: sampleName(mode), files: siteFiles(dir) }))
         })
       },
     },

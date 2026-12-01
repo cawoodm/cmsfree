@@ -34,7 +34,9 @@ See [docs/ELEVENTY.md](docs/ELEVENTY.md) for the format, the templates and the e
 
 ## Storage
 
-While you are editing, your content is stored in the browser (OPFS) and synced with the GitHub repo. **↑ Push** makes one commit; your site's build deploys it. **↓ Pull** brings in newer commits. To get the files out without GitHub, use **Download .zip** in the settings (⚙): the site files as they are in the browser, unpublished edits included.
+While you are editing, your content is stored in the browser (OPFS) and synced with the GitHub repo. **↑ Push** makes one commit; your site's build deploys it. **↓ Pull** brings in newer commits. To get the files out without GitHub, use **Download .zip** in the settings (⚙): the site files as they are in the browser, unpublished edits included. **⤓** in the bar downloads the built site instead (the HTML pages plus `static/` from GitHub).
+
+Pages and posts: double-click a title or body, or use ✎ on a page or list item. A list of pages gets **＋ New** and **🗑** per item; the **Pages** panel lists every page.
 
 ## Try the example
 
@@ -47,7 +49,7 @@ npm run dev:blog             # samples/blog (pages, posts)
 npm run dev:unfolding        # samples/unfolding
 ```
 
-Open **http://localhost:5173/?edit** (multilingual: **/en/?edit**). The dev server hands the sample's files to the editor, so no GitHub is needed. To use GitHub instead, enter a repo in the settings: for example owner `cawoodm`, repository `cmsfree`, Site folder `samples/example-site` (no token needed to pull a public repo; pushing needs one with write access).
+Open **http://localhost:5173/?edit** (multilingual: **/en/?edit**). The editor works as on a real site: it gets the site files from GitHub, so enter a repo in the settings, for example owner `cawoodm`, repository `cmsfree`, Site folder `samples/blog` (no token needed to pull a public repo; pushing needs one with write access).
 
 ```bash
 npm run build:samples        # build every sample into samples/<name>/dist

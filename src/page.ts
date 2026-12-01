@@ -19,6 +19,7 @@ interface Control {
   btn: HTMLButtonElement
   box: () => DOMRect
   above: boolean // above the box instead of inside its top-right corner
+  slot: number // 0 = rightmost; each slot moves one button width to the left
 }
 
 let ranges: Rng[] = []
@@ -153,7 +154,7 @@ function buildOverlay(): void {
   controls = []
   overlay = document.createElement('div')
   overlay.className = 'cms-overlay'
-  const add = (text: string, title: string, cls: string, box: () => DOMRect, onClick: () => void, above = false) => {
+  const add = (text: string, title: string, cls: string, box: () => DOMRect, onClick: () => void, above = false, slot = 0) => {
     const btn = document.createElement('button')
     btn.type = 'button'
     btn.className = 'cms-pencil ' + cls
@@ -161,7 +162,7 @@ function buildOverlay(): void {
     btn.title = title
     btn.addEventListener('click', onClick)
     overlay!.append(btn)
-    controls.push({ btn, box, above })
+    controls.push({ btn, box, above, slot })
   }
   for (const r of ranges.filter((x) => isBlockKey(x.key) || isPageBody(x))) {
     add(
@@ -182,14 +183,10 @@ function buildOverlay(): void {
     add('＋ New', `New page in ${folder}/`, 'cms-wide', listBox, () => openNewPage(folder, pageHooks), true)
     for (const item of itemsOf(list)) {
       const file = itemFile(item)
-      if (file)
-        add(
-          '🗑',
-          'Delete ' + file,
-          'cms-trash',
-          () => item.getBoundingClientRect(),
-          () => void deletePage(file, pageHooks),
-        )
+      if (!file) continue
+      const itemBox = () => item.getBoundingClientRect()
+      add('🗑', 'Delete ' + file, 'cms-trash', itemBox, () => void deletePage(file, pageHooks))
+      add('✎', 'Edit ' + file, '', itemBox, () => openPageEditor(file, null, pageHooks.onChange), false, 1)
     }
   }
   document.body.append(overlay)
@@ -198,14 +195,14 @@ function buildOverlay(): void {
 
 // Positions each button at the top-right of its box, in document coordinates; hidden when the box is not visible.
 function placePencils(): void {
-  for (const { btn, box, above } of controls) {
+  for (const { btn, box, above, slot } of controls) {
     const rect = box()
     if (!rect.width && !rect.height) {
       btn.style.display = 'none'
       continue
     }
     btn.style.display = ''
-    btn.style.left = `${Math.round(rect.right + window.scrollX - btn.offsetWidth - 4)}px`
+    btn.style.left = `${Math.round(rect.right + window.scrollX - btn.offsetWidth - 4 - slot * (btn.offsetWidth + 4))}px`
     btn.style.top = `${Math.round(rect.top + window.scrollY + (above ? -btn.offsetHeight - 2 : 4))}px`
   }
 }

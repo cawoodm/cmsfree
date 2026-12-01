@@ -30,7 +30,7 @@ const CSS = `
 .cms-overlay{position:absolute;top:0;left:0;width:0;height:0;z-index:2147482000}
 .cms-pencil{position:absolute;width:26px;height:26px;padding:0;border:none;border-radius:50%;background:#3b82f6;color:#fff;font:14px/26px system-ui,sans-serif;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.4);opacity:.66}
 .cms-pencil:hover{opacity:1}
-.cms-pencil.cms-wide{width:auto;padding:0 10px;border-radius:13px;font:600 12px/26px system-ui,sans-serif}
+.cms-pencil.cms-wide{white-space:nowrap;width:auto;padding:0 10px;border-radius:13px;font:600 12px/26px system-ui,sans-serif}
 .cms-pencil.cms-trash{background:#b42318}
 .cms-dialog{margin:auto;width:min(720px,92vw);max-height:86vh;padding:18px;border:none;border-radius:10px;background:#fff;color:#1b1f24;font:14px/1.4 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.4);overflow:auto}
 .cms-dialog::backdrop{background:rgba(0,0,0,.45)}

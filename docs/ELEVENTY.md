@@ -34,7 +34,7 @@ also available to templates as `site` (`{{ site.title }}`).
 | `{% cms_text "key" %}` | the string (HTML-escaped), with markers. Text context only |
 | `{% cms_page content %}` | the page body, with markers keyed by the page file (`content/posts/x.md`): the pencil opens the page editor |
 | `{% cms_field page "title" %}` | a front-matter field of a page (a collection item or the current `page`), escaped, with markers (`content/posts/x.md#title`): double-click opens the page editor |
-| `{% cms_list "posts" %}` … `{% cms_end %}` | marks a list of pages (folder `content/posts/`, `""` = `content/`) around the loop that renders its items. The editor adds ＋ New to the list and 🗑 to each item (the first page key inside the item is its file) |
+| `{% cms_list "posts" %}` … `{% cms_end %}` | marks a list of pages (folder `content/posts/`, `""` = `content/`) around the loop that renders its items. The editor adds ＋ New to the list and ✎ and 🗑 to each item (the first page key inside the item is its file) |
 | `{{ "key" \| t }}` | the string, escaped, no markers: attributes, `<title>` |
 | `{{ "/css/site.css" \| rel }}` | a site-root path made relative to the page, so the site works from a subfolder |
 | `{{ lang }}` | the page language: front matter `lang`, a pagination alias `lang`, else `defaultLang` |
@@ -80,8 +80,8 @@ Every page goes to `<outDir>/<url>/index.html`, then `static/` is copied. A site
 
 ## Dev
 
-`npm run build` (writes `dist/cms.js` and `dist/cms-engine.js`), then `npm run dev` (samples/example-site), `npm run dev:multilingual`, `npm run dev:blog` or `npm run dev:unfolding`. The dev server hands the sample's source files to the
-editor (no GitHub needed; the first visit copies them into the browser, `?edit&reset` copies them again).
+`npm run build` (writes `dist/cms.js` and `dist/cms-engine.js`), then `npm run dev` (samples/example-site), `npm run dev:multilingual`, `npm run dev:blog` or `npm run dev:unfolding`. The dev server serves the sample's built pages and the
+live `src/`; the editor gets the site files from GitHub as on a real site (set owner/repo/branch with ⚙).
 
 ## Known limits
 

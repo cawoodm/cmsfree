@@ -4,7 +4,7 @@
 import { dialog } from './chrome'
 import { SITE_CONFIG, blobSha, isSitePath } from './format'
 import { SETTINGS_PREFIX } from './state'
-import type { Meta, Settings } from './state'
+import type { ChangedFile, Meta, Settings } from './state'
 
 export { blobSha }
 
@@ -447,28 +447,38 @@ export interface PublishResult {
 
 // One commit with the changed files on top of the branch head. Throws ConflictError
 // when a changed file was also changed on GitHub since the base.
-export async function publish(s: Settings, changed: { path: string; text: string; sha: string }[], base: Meta): Promise<PublishResult> {
+export async function publish(s: Settings, changed: ChangedFile[], base: Meta): Promise<PublishResult> {
   const head = await getHead(s)
   const moved = head !== base.commit
   let baseTree = base.tree
+  let send = changed
   if (moved) {
     const remote = await readTree(s, head)
-    const conflicts = changed.filter((f) => remote.files[f.path] && remote.files[f.path] !== base.files[f.path] && remote.files[f.path] !== f.sha).map((f) => f.path)
+    // A file changed on GitHub since the base is a conflict, also for a delete; an edit that matches GitHub's version is not.
+    const conflicts = changed.filter((f) => remote.files[f.path] && remote.files[f.path] !== base.files[f.path] && (f.deleted || remote.files[f.path] !== f.sha)).map((f) => f.path)
     if (conflicts.length) throw new ConflictError(conflicts)
     baseTree = remote.tree
+    send = changed.filter((f) => !f.deleted || remote.files[f.path]) // already gone on GitHub: nothing to delete
   }
   const git = `${repoPath(s)}/git`
-  const entries: { path: string; mode: '100644'; type: 'blob'; sha: string }[] = []
-  for (const f of changed) {
+  const entries: { path: string; mode: '100644'; type: 'blob'; sha: string | null }[] = []
+  for (const f of send) {
+    if (f.deleted) {
+      entries.push({ path: toRepoPath(s, f.path), mode: '100644', type: 'blob', sha: null })
+      continue
+    }
     const blob = await gh(s.token, 'POST', `${git}/blobs`, { content: f.text, encoding: 'utf-8' })
     entries.push({ path: toRepoPath(s, f.path), mode: '100644', type: 'blob', sha: blob.sha })
   }
   const tree = await gh(s.token, 'POST', `${git}/trees`, { base_tree: baseTree, tree: entries })
-  const names = changed.map((f) => f.path.replace(/^content\//, '')).join(', ')
+  const names = send.map((f) => (f.deleted ? '-' : '') + f.path.replace(/^content\//, '')).join(', ')
   const commit = await gh(s.token, 'POST', `${git}/commits`, { message: `Edit content: ${names}`, tree: tree.sha, parents: [head] })
   await gh(s.token, 'PATCH', `${git}/refs/heads/${s.branch}`, { sha: commit.sha, force: false })
   const files = { ...base.files }
-  for (const f of changed) files[f.path] = f.sha
+  for (const f of changed) {
+    if (f.deleted) delete files[f.path]
+    else files[f.path] = f.sha
+  }
   return { meta: { commit: commit.sha, tree: tree.sha, files }, moved }
 }
 

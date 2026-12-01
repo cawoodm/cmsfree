@@ -3,6 +3,6 @@ layout: base.liquid
 kind: page
 ---
 <article class="prose">
-  <header class="page-head"><h1>{{ title }}</h1></header>
+  <header class="page-head"><h1>{% cms_field page "title" %}</h1></header>
   {% cms_page content %}
 </article>

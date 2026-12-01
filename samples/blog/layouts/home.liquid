@@ -5,16 +5,18 @@ kind: home
 <section class="hero">{% cms_page content %}</section>
 <h2 class="section-title">Latest posts</h2>
 <ul class="post-list">
+  {%- cms_list "posts" %}
   {%- assign newest = collections.post | reverse %}
   {%- for post in newest limit: 3 %}
     {%- assign summary = post.content | split: "<!--more-->" | first | strip_html | strip %}
     <li>
       <a class="card" href="{{ post.url | rel }}">
         <time datetime="{{ post.date | date: "%Y-%m-%d" }}">{{ post.date | date: "%-d %b %Y" }}</time>
-        <h3>{{ post.data.title }}</h3>
+        <h3>{% cms_field post "title" %}</h3>
         <p>{{ summary | truncatewords: 70 }}</p>
       </a>
     </li>
   {%- endfor %}
+  {%- cms_end %}
 </ul>
 <p class="more"><a href="{{ "/posts/" | rel }}">All posts →</a></p>

@@ -36,6 +36,29 @@ function pageFor(pages: BuiltPage[], pathname: string): BuiltPage | undefined {
   return best
 }
 
+// ?cms-url=/posts/new-post/ (edit mode): render that page of the in-memory build instead of the page this URL serves, so a page that is
+// not deployed yet (a new post) can still be viewed and edited. Links in the rendered page lead to other pages the same way (page.ts).
+export const cmsUrlParam = (): string | null => new URLSearchParams(location.search).get('cms-url')
+
+const normalPath = (pathname: string) => pathname.replace(/index\.html$/, '').replace(/([^/])$/, '$1/')
+
+// The built page behind a URL path of the site (also when it is served from a subfolder), if there is one.
+export const pageAt = (pathname: string): BuiltPage | undefined => pageFor(pages, pathname)
+
+// The page this document was loaded from (location.pathname), as opposed to the page being shown (cms-url).
+export const entryPage = (): BuiltPage | undefined => pageFor(pages, location.pathname)
+
+// The site URL of a source file (content/posts/x.md -> /posts/x/) in the last build: the page whose input path ends with the file's path below content/.
+export function urlOfFile(file: string): string | undefined {
+  const rel = file.replace(/^content\//, '')
+  let best: BuiltPage | undefined
+  for (const p of pages) {
+    const input = p.inputPath.replace(/\\/g, '/')
+    if (p.url && (input === rel || input.endsWith('/' + rel)) && (!best || input.length > best.inputPath.length)) best = p
+  }
+  return best ? (best.url as string) : undefined
+}
+
 const isCms = (n: Node) => n instanceof Element && (/^cms-/.test(n.id) || [...n.classList].some((c) => c.startsWith('cms-')))
 
 export let pages: BuiltPage[] = []
@@ -79,21 +102,29 @@ async function renderOnce(): Promise<boolean> {
     console.warn('cmsfree: site build failed', err)
     return false
   }
-  const page = pageFor(pages, location.pathname)
+  const wanted = cmsUrlParam()
+  const entry = entryPage()
+  const page = wanted ? pageFor(pages, wanted) : entry
   if (!page) {
-    setStatus(`This URL (${location.pathname}) is not a page of the site.`)
+    setStatus(`This URL (${wanted ?? location.pathname}) is not a page of the site.`)
     return false
   }
+  // The shown page is not the one this URL serves: relative links and images in it are relative to its own URL, so point <base> there.
+  let base = document.getElementById('cms-base') as HTMLBaseElement | null
+  if (page !== entry) {
+    const prefix = entry ? normalPath(location.pathname).slice(0, -(entry.url as string).length) : ''
+    base ??= document.head.appendChild(Object.assign(document.createElement('base'), { id: 'cms-base' }))
+    base.href = location.origin + prefix + page.url
+  } else base?.remove()
   const doc = new DOMParser().parseFromString(page.content, 'text/html')
   document.title = doc.title
   if (doc.documentElement.lang) document.documentElement.lang = doc.documentElement.lang
   // Scripts parsed by DOMParser never run, so the site's own scripts (and the cms.js loader) are not started again.
-  const kept = [...document.body.childNodes].filter(isCms)
-  const padding = document.body.style.paddingTop
+  // cmsfree's own nodes stay where they are (an open <dialog> must not be moved: it would stop being modal); the page's nodes come after them.
+  for (const n of [...document.body.childNodes]) if (!isCms(n)) n.remove()
   for (const a of [...document.body.attributes]) if (a.name !== 'style') document.body.removeAttribute(a.name)
   for (const a of [...doc.body.attributes]) if (a.name !== 'style') document.body.setAttribute(a.name, a.value)
-  document.body.replaceChildren(...doc.body.childNodes, ...kept)
-  document.body.style.paddingTop = padding
+  document.body.append(...doc.body.childNodes)
   if (lastError) {
     lastError = ''
     void updateStatus()

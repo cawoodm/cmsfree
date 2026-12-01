@@ -1,7 +1,7 @@
 // The model and its persistence: load the site files (content, layouts, data, i18n/*.yaml, cmsfree.json) from the storage root
 // into memory, autosave changed files after 1 s, replace them after a pull, compare to the base.
 import { model, state, META_PATH } from './state'
-import type { Meta } from './state'
+import type { ChangedFile, Meta } from './state'
 import { inBatches, listFiles, readTextOrNull, removePath, writeText } from './disk'
 import { SITE_CONFIG, SITE_ROOTS, blobSha, blockFile, isSitePath } from './format'
 import { setButtons, setStatus } from './chrome'
@@ -77,6 +77,16 @@ export function setFile(path: string, text: string): void {
   void updateStatus()
 }
 
+// Removes a file from the model; it is written (deleted) on disk with the next save and published as a deletion.
+export function deleteFile(path: string): void {
+  model.delete(path)
+  state.dirty.add(path)
+  state.savePending = true
+  clearTimeout(timer)
+  timer = window.setTimeout(() => void flush(), SAVE_DELAY)
+  void updateStatus()
+}
+
 // Writes the changed files now (serialised, so calls never overlap).
 export function flush(): Promise<void> {
   clearTimeout(timer)
@@ -84,7 +94,7 @@ export function flush(): Promise<void> {
     const paths = [...state.dirty]
     state.dirty.clear()
     try {
-      await inBatches(paths, 8, (p) => writeText(p, model.get(p) ?? ''))
+      await inBatches(paths, 8, (p) => (model.has(p) ? writeText(p, model.get(p)!) : removePath(p)))
     } catch (err) {
       for (const p of paths) state.dirty.add(p)
       setStatus('Saving failed: ' + (err as Error).message)
@@ -97,13 +107,14 @@ export function flush(): Promise<void> {
   return queue
 }
 
-// Files whose git blob sha differs from the base (new files included).
-export async function changedFiles(): Promise<{ path: string; text: string; sha: string }[]> {
-  const out: { path: string; text: string; sha: string }[] = []
+// Files whose git blob sha differs from the base (new files included), plus deletions: in the base, missing from the model.
+export async function changedFiles(): Promise<ChangedFile[]> {
+  const out: ChangedFile[] = []
   for (const [path, text] of model) {
     const sha = await blobSha(text)
     if (sha !== state.base?.files[path]) out.push({ path, text, sha })
   }
+  for (const path of Object.keys(state.base?.files ?? {})) if (isSitePath(path) && !model.has(path)) out.push({ path, text: '', sha: '', deleted: true })
   return out
 }
 

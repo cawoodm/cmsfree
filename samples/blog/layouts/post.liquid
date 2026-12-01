@@ -5,7 +5,7 @@ kind: page
 {%- assign words = content | strip_html | split: " " | size %}
 <article class="prose">
   <header class="page-head">
-    <h1>{{ title }}</h1>
+    <h1>{% cms_field page "title" %}</h1>
     <p class="meta"><time datetime="{{ page.date | date: "%Y-%m-%d" }}">{{ page.date | date: "%-d %B %Y" }}</time> · {{ words | plus: 212 | divided_by: 213 | floor }} min read</p>
   </header>
   {% cms_page content %}

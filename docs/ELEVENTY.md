@@ -32,7 +32,9 @@ also available to templates as `site` (`{{ site.title }}`).
 | `{% cms_block "HERO.md" %}` | the block as HTML (marked, gfm), with edit markers |
 | `{% cms_items "SERVICES.md" %}` | the block split at `### ` headings, `<li><div>…</div></li>` each, with markers |
 | `{% cms_text "key" %}` | the string (HTML-escaped), with markers. Text context only |
-| `{% cms_page content %}` | the page body, with markers: the pencil edits the page file (front matter included) |
+| `{% cms_page content %}` | the page body, with markers keyed by the page file (`content/posts/x.md`): the pencil opens the page editor |
+| `{% cms_field page "title" %}` | a front-matter field of a page (a collection item or the current `page`), escaped, with markers (`content/posts/x.md#title`): double-click opens the page editor |
+| `{% cms_list "posts" %}` … `{% cms_end %}` | marks a list of pages (folder `content/posts/`, `""` = `content/`) around the loop that renders its items. The editor adds ＋ New to the list and 🗑 to each item (the first page key inside the item is its file) |
 | `{{ "key" \| t }}` | the string, escaped, no markers: attributes, `<title>` |
 | `{{ "/css/site.css" \| rel }}` | a site-root path made relative to the page, so the site works from a subfolder |
 | `{{ lang }}` | the page language: front matter `lang`, a pagination alias `lang`, else `defaultLang` |
@@ -61,12 +63,15 @@ Every page goes to `<outDir>/<url>/index.html`, then `static/` is copied. A site
 
 ## Editor
 
-- `cms.js` stays small (32 KB gzip). In edit mode it imports `cms-engine.js` (Eleventy + Liquid + Markdown, about 290 KB gzip)
+- `cms.js` stays small (36 KB gzip). In edit mode it imports `cms-engine.js` (Eleventy + Liquid + Markdown, about 290 KB gzip)
   from the folder `cms.js` was loaded from. Sites copy both into `static/`.
 - Pull/push take every source file (pages, layouts, data, blocks, strings, `cmsfree.json`; not `static/`).
 - On load and after every edit: build the whole site in memory (first build about 50-300 ms, then 10-60 ms), pick the page for the
   current URL, swap the `<body>` (cmsfree's bar, pencils and dialogs stay), update `<title>` and `<html lang>`, bind again.
 - The page language comes from the rendered `<html lang>`, so it is right on every page of a multi-page, multilingual site.
+- Pages: the bar's **Pages** button lists the page files by folder (draft / new / changed badges) with Edit, View, Delete and New page. The page editor edits title, date, description, draft and the body; the page behind the dialog renders again after each change (no separate preview), Cancel or Esc puts the file back. ＋ New on a `cms_list` creates `content/<folder>/<slug>.md` (title, today's date, the `layout` of a sibling page) and shows it.
+- Delete removes the file from the editor's copy and is published as a deletion (a tree entry with `sha: null`); a delete of a file GitHub changed since is a conflict. Undo while the editor is open (status line, Pages panel).
+- `?edit&cms-url=/posts/new-post/` renders that page of the in-memory build instead of the page the URL serves, so a page that is not deployed yet can be viewed and edited. Links in a rendered page lead to other pages this way (`<current path>?edit&cms-url=<target>`), so no link depends on what is deployed; `<base>` points at the shown page so its relative links and images resolve. The × button returns to the page the URL serves.
 - Texts panel: blocks, strings, and **Files** (pages, layouts, data, `cmsfree.json`), each editable with live render.
 - Every successful build is also written to the browser's storage (`.cmsfree/build/`, changed pages only). The bar's **⤓** button
   builds again and downloads a .zip of that build plus `static/` from the branch head on GitHub: the site as the real build lays it
@@ -85,5 +90,5 @@ editor (no GitHub needed; the first visit copies them into the browser, `?edit&r
 - CSS is not built: Tailwind (unfolding) is compiled once into `static/css/site.css`; new utility classes in an edited
   template need a CSS rebuild in CI.
 - The site's own scripts do not run again after a live render (menus etc. bound to the old DOM).
-- No "new page / new post / delete" yet: files can only be edited.
+- New pages are `.md` files without a language: on a multilingual site, add the translation (a page per language, or pagination over `languages`) yourself.
 - Pull and publish on GitHub are wired for the new file set but not tested end to end with an Eleventy repo yet.

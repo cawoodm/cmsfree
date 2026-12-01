@@ -15,11 +15,14 @@
 //   {% cms_block "HERO.md" %}       block as HTML, with edit markers
 //   {% cms_items "SERVICES.md" %}   block split at "### " headings, one <li><div> each, with edit markers
 //   {% cms_text "key" %}            string (HTML-escaped), with edit markers; text context only
-//   {% cms_page content %}          the page body, with edit markers (the editor edits the page file)
+//   {% cms_page content %}          the page body, with edit markers keyed by the page file (content/posts/x.md): opens the page editor
+//   {% cms_field page "title" %}    a front-matter field of a page (a collection item or the current page), HTML-escaped, with markers
+//                                   keyed content/posts/x.md#title
+//   {% cms_list "posts" %} … {% cms_end %}   marks a list of pages (the folder content/posts/; "" = content/): the editor adds New and Delete
 //   {{ "key" | t }}                 string without markers: attributes, <title>
 //   {{ "/css/site.css" | rel }}     site-root path made relative to the page (works from a domain root and a subfolder)
 //   {{ lang }}                      page language: front matter `lang`, a pagination alias, else the default language
-import { SITE_CONFIG, escapeHtml, isSitePath, parseStrings, renderBlock, renderItems } from '../format'
+import { SITE_CONFIG, escapeHtml, getField, isPageFile, isSitePath, parseStrings, renderBlock, renderItems } from '../format'
 
 export { isSitePath }
 
@@ -42,8 +45,6 @@ export function parseSiteSettings(text: string | undefined): SiteSettings {
 }
 
 export const blockFile = (name: string, lang: string, defaultLang: string) => (lang === defaultLang ? `content/blocks/${name}` : `content/blocks/${name.replace(/\.md$/, '')}.${lang}.md`)
-
-const isPage = (p: string) => /^content\/.+\.(md|liquid|html)$/.test(p) && !p.startsWith('content/blocks/')
 
 // The folder data files that apply to a page, outermost first: content/posts/posts.json for content/posts/x.md.
 function folderData(files: Record<string, string>, page: string): Record<string, unknown> {
@@ -136,8 +137,29 @@ export function configureSite(cfg: Cfg, files: Record<string, string>): void {
     return `<!--cms:${key}-->${escapeHtml(str(this, key))}<!--/cms-->`
   })
   cfg.addShortcode('cms_page', function (content: string) {
-    return `<!--cms:page:${dataOf(this, 'cmsPath')}-->${content ?? ''}<!--/cms-->`
+    return `<!--cms:${dataOf(this, 'cmsPath')}-->${content ?? ''}<!--/cms-->`
   })
+  // The page file of a page object: a collection item carries data.cmsPath; the current `page` only has inputPath, whose prefix differs
+  // between Node (a path relative to the working directory) and the browser, so the longest page file that its tail matches wins.
+  const pageFiles = Object.keys(files).filter(isPageFile)
+  function fileOfPage(self: Ctx, page: any): string {
+    const own = page?.data?.cmsPath ?? page?.cmsPath
+    if (typeof own === 'string') return own
+    const input = String(page?.inputPath ?? '').replace(/\\/g, '/')
+    let best = ''
+    for (const p of pageFiles) {
+      const rel = p.slice('content/'.length)
+      if ((input === rel || input.endsWith('/' + rel)) && p.length > best.length) best = p
+    }
+    return best || String(dataOf(self, 'cmsPath') ?? '')
+  }
+  cfg.addShortcode('cms_field', function (page: any, field: string) {
+    const file = fileOfPage(this, page)
+    const value = getField(files[file] ?? '', field) ?? page?.data?.[field] ?? ''
+    return `<!--cms:${file}#${field}-->${escapeHtml(value instanceof Date ? value.toISOString().slice(0, 10) : String(value))}<!--/cms-->`
+  })
+  cfg.addShortcode('cms_list', (folder?: string) => `<!--cms:content/${folder ? String(folder).replace(/^\/+|\/+$/g, '') + '/' : ''}-->`)
+  cfg.addShortcode('cms_end', () => '<!--/cms-->')
   cfg.addFilter('t', function (key: string, lang?: string) {
     return escapeHtml(str(this, key, lang || langOf(this)))
   })
@@ -151,6 +173,6 @@ export function configureSite(cfg: Cfg, files: Record<string, string>): void {
   // Layouts live in layouts/; Eleventy's includes folder is _layouts/ (relative to the virtual input folder).
   for (const [p, text] of Object.entries(files)) {
     if (p.startsWith('layouts/')) cfg.addTemplate('_layouts/' + p.slice('layouts/'.length), text)
-    else if (isPage(p)) cfg.addTemplate(p.slice('content/'.length), text, { ...folderData(files, p), cmsPath: p })
+    else if (isPageFile(p)) cfg.addTemplate(p.slice('content/'.length), text, { ...folderData(files, p), cmsPath: p })
   }
 }

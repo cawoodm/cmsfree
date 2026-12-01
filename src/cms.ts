@@ -34,7 +34,7 @@ import {
 import { download, zip } from './zip'
 import { changedFiles, flush, loadModel, readMeta, replaceContent, updateStatus, writeMeta } from './store'
 import { blobSha } from './format'
-import { bindPage, initLang, openTexts, rangeCounts, renderAll } from './page'
+import { bindPage, initLang, openPages, openTexts, rangeCounts, renderAll } from './page'
 
 let stopWatch: (() => void) | null = null
 
@@ -149,7 +149,12 @@ async function runPull(): Promise<void> {
       return
     }
     const files = { ...remote.files }
-    for (const f of local) if (!both.includes(f.path)) files[f.path] = f.text
+    for (const f of local) {
+      if (both.includes(f.path)) continue
+      if (f.deleted)
+        delete files[f.path] // deleted here, GitHub did not change it: stays deleted
+      else files[f.path] = f.text
+    }
     await replaceContent(files, remote.meta)
     initLang()
     renderAll()
@@ -214,6 +219,7 @@ barActions.onPull = () => void runPull()
 barActions.onPublish = () => void runPublish()
 barActions.onDownloadSite = () => void downloadSite()
 barActions.onTexts = () => openTexts()
+barActions.onPages = () => openPages()
 barActions.onSettings = () => {
   // Another repo, branch or site folder means another local copy: reload to load it.
   const before = siteFolderName(loadSettings())
@@ -271,8 +277,8 @@ async function downloadSite(): Promise<void> {
 
 // The site files loaded, but the page has no block markers, so there are no pencils to click.
 function warnIfNoBlocks(): void {
-  const { blocks, strings } = rangeCounts()
-  if (blocks) return
+  const { blocks, pages, strings } = rangeCounts()
+  if (blocks || pages) return
   showError('No editable blocks on this page', [
     `cmsfree loaded the site files but found no block markers (<!--cms:NAME.md-->) on this page${strings ? `, only ${strings} string marker(s)` : ''}. So there are no edit pencils.`,
     'Old copy of the page: the browser may show a cached page from an earlier build. Reload with the cache off (Ctrl+Shift+R, or DevTools > Network > Disable cache).',
@@ -295,7 +301,7 @@ async function openDevSource(): Promise<boolean> {
   state.base = await readMeta()
   if (!state.base || new URLSearchParams(location.search).has('reset')) await replaceContent(files, meta)
   else await loadModel()
-  setButtons({ texts: true, download: true, gear: false })
+  setButtons({ texts: true, download: true, gear: true })
   return true
 }
 

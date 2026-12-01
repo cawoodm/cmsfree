@@ -3,19 +3,21 @@ layout: base.liquid
 kind: section
 ---
 <article class="prose">
-  <header class="page-head"><h1>{{ title }}</h1></header>
+  <header class="page-head"><h1>{% cms_field page "title" %}</h1></header>
   {% cms_page content %}
 </article>
 <ul class="post-list">
+  {%- cms_list "posts" %}
   {%- assign newest = collections.post | reverse %}
   {%- for post in newest limit: 1000 %}
     {%- assign summary = post.content | split: "<!--more-->" | first | strip_html | strip %}
     <li>
       <a class="card" href="{{ post.url | rel }}">
         <time datetime="{{ post.date | date: "%Y-%m-%d" }}">{{ post.date | date: "%-d %b %Y" }}</time>
-        <h3>{{ post.data.title }}</h3>
+        <h3>{% cms_field post "title" %}</h3>
         <p>{{ summary | truncatewords: 70 }}</p>
       </a>
     </li>
   {%- endfor %}
+  {%- cms_end %}
 </ul>

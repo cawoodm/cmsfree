@@ -26,14 +26,30 @@ export function renderItems(markdown: string): string {
 // ---------------------------------------------------------------------------
 // Keys and markers
 // ---------------------------------------------------------------------------
-// A key is "NAME.md", "NAME.md:items" or an i18n string key ("menu_home").
+// A key is "NAME.md", "NAME.md:items", an i18n string key ("menu_home"), a page key ("content/posts/x.md" = the page body, "content/posts/x.md#title" =
+// a front-matter field), a list key ("content/posts/", root "content/") or "page:<file>" (a whole source file, edited as text).
 export function splitKey(key: string): { name: string; items: boolean } {
   const m = /^(.*?)(:items)?$/.exec(key)!
   return { name: m[1], items: !!m[2] }
 }
 
+// A list key is a content folder: it marks a list of pages (cms_list … cms_end); the editor adds New and Delete there. It is never rendered.
+export function isListKey(key: string): boolean {
+  return key.startsWith('content/') && key.endsWith('/')
+}
+
+export function isPageKey(key: string): boolean {
+  return key.startsWith('content/') && !key.endsWith('/')
+}
+
+// "content/posts/x.md#title" -> { path: "content/posts/x.md", field: "title" }; without "#" the key is the body (field null).
+export function splitPageKey(key: string): { path: string; field: string | null } {
+  const at = key.indexOf('#')
+  return at < 0 ? { path: key, field: null } : { path: key.slice(0, at), field: key.slice(at + 1) }
+}
+
 export function isBlockKey(key: string): boolean {
-  return splitKey(key).name.endsWith('.md')
+  return !isPageKey(key) && splitKey(key).name.endsWith('.md')
 }
 
 // The key of an opening marker comment (its text, without <!-- -->), or null.
@@ -110,6 +126,56 @@ export function setString(yamlText: string, key: string, value: string): string 
   else lines.push(line)
   return lines.join(eol)
 }
+
+// ---------------------------------------------------------------------------
+// Pages: content/**/*.md with YAML front matter (--- fences, flat "key: value" lines)
+// ---------------------------------------------------------------------------
+// `front` is the whole block with its fences and line ends (null if the file has none), so front + body === text.
+export function splitFrontMatter(text: string): { front: string | null; body: string } {
+  const m = /^---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?---[ \t]*(?:\r?\n|$)/.exec(text)
+  return m ? { front: m[0], body: text.slice(m[0].length) } : { front: null, body: text }
+}
+
+// The value of a top-level front-matter line (indented lines belong to lists or maps and are skipped).
+export function getField(text: string, field: string): string | undefined {
+  const { front } = splitFrontMatter(text)
+  if (front === null) return undefined
+  return parseStrings(
+    front
+      .split(/\r?\n/)
+      .filter((l) => !/^\s/.test(l))
+      .join('\n'),
+  )[field]
+}
+
+// Replaces the line of `field` in place or appends it to the front matter (creating the block if there is none); every other line stays byte for byte.
+// Strings are quoted like i18n values, booleans stay bare.
+export function setField(text: string, field: string, value: string | boolean): string {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n'
+  const line = `${field}: ${typeof value === 'boolean' ? String(value) : formatValue(value)}`
+  const { front, body } = splitFrontMatter(text)
+  if (front === null) return `---${eol}${line}${eol}---${eol}${text}`
+  const lines = front.split(/(?<=\n)/)
+  const close = lines.length - 1
+  const at = lines.findIndex((l, i) => i > 0 && i < close && (l.startsWith(field + ':') || l.startsWith(field + ' :')))
+  if (at >= 0) lines[at] = line + (/\r?\n$/.exec(lines[at])?.[0] ?? '')
+  else lines.splice(close, 0, line + eol)
+  return lines.join('') + body
+}
+
+// "Night train: Vienna → Trieste" -> "night-train-vienna-trieste"
+export function slugify(title: string): string {
+  const slug = title
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return slug || 'post'
+}
+
+// A page source file: content/**/*.{md,liquid,html} that is not a block.
+export const isPageFile = (p: string) => /^content\/.+\.(md|liquid|html)$/.test(p) && !p.startsWith('content/blocks/')
 
 // The site: files the editor loads, edits, pulls and publishes (paths relative to the site root; see docs/ELEVENTY.md). It renders the whole
 // site in the browser, so it needs every source file: pages, layouts, data, blocks, strings and the settings. static/ is never loaded.

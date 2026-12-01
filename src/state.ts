@@ -22,6 +22,14 @@ export interface Meta {
   files: Record<string, string> // site path -> git blob sha
 }
 
+// A file that differs from the base: new or edited (text + git blob sha), or deleted here (in the base, missing from the model).
+export interface ChangedFile {
+  path: string
+  text: string
+  sha: string
+  deleted?: boolean
+}
+
 // site path ("content/index.md", "content/blocks/HERO.md", "layouts/home.liquid", "i18n/en.yaml", "cmsfree.json") -> raw file text
 export const model = new Map<string, string>()
 

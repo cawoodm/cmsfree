@@ -28,8 +28,10 @@ const CSS = `
 .cms-launch{position:fixed;top:0;left:0;z-index:2147483000;width:26px;height:26px;padding:0;border:none;border-bottom-right-radius:8px;cursor:pointer;background:#22262b;color:#e8eaed;font:14px/26px system-ui,sans-serif;opacity:.35;transition:opacity .15s}
 .cms-launch:hover{opacity:1}
 .cms-overlay{position:absolute;top:0;left:0;width:0;height:0;z-index:2147482000}
-.cms-pencil{position:absolute;width:26px;height:26px;padding:0;border:none;border-radius:50%;background:#3b82f6;color:#fff;font:14px/26px system-ui,sans-serif;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.4);opacity:.85}
+.cms-pencil{position:absolute;width:26px;height:26px;padding:0;border:none;border-radius:50%;background:#3b82f6;color:#fff;font:14px/26px system-ui,sans-serif;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.4);opacity:.66}
 .cms-pencil:hover{opacity:1}
+.cms-pencil.cms-wide{width:auto;padding:0 10px;border-radius:13px;font:600 12px/26px system-ui,sans-serif}
+.cms-pencil.cms-trash{background:#b42318}
 .cms-dialog{margin:auto;width:min(720px,92vw);max-height:86vh;padding:18px;border:none;border-radius:10px;background:#fff;color:#1b1f24;font:14px/1.4 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.4);overflow:auto}
 .cms-dialog::backdrop{background:rgba(0,0,0,.45)}
 .cms-dialog h2{margin:0 0 10px;font:600 16px/1.3 system-ui,sans-serif}
@@ -43,6 +45,18 @@ const CSS = `
 .cms-dialog .cms-btn{border-color:#c3c9d0;color:#1b1f24}
 .cms-dialog .cms-btn:hover:not(:disabled){background:#eef0f3}
 .cms-dialog .cms-btn.cms-primary{background:#3b82f6;border-color:#3b82f6;color:#fff}
+.cms-dialog.cms-pageeditor{margin:auto 16px auto auto;width:min(460px,92vw)}
+.cms-dialog.cms-pageeditor::backdrop{background:rgba(0,0,0,.18)}
+.cms-dialog.cms-pageeditor textarea{min-height:30vh}
+.cms-dialog label.cms-check{display:flex;align-items:center;gap:8px}
+.cms-dialog label.cms-check input{display:inline-block;width:auto;margin:0}
+.cms-dialog .cms-pagerow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #eef0f3}
+.cms-dialog .cms-pagerow .cms-grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cms-dialog .cms-pagerow small{color:#59626d}
+.cms-dialog .cms-badge{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:8px;background:#eef0f3;color:#59626d;font-size:11px}
+.cms-dialog .cms-newpage{display:flex;gap:8px;align-items:flex-end}
+.cms-dialog .cms-newpage label{margin:0}
+.cms-dialog .cms-newpage input,.cms-dialog .cms-newpage select{margin-top:4px}
 .cms-dialog .cms-list{display:flex;flex-wrap:wrap;gap:6px}
 .cms-dialog [hidden]{display:none}
 .cms-dialog .cms-copy-link{margin-right:auto}
@@ -78,10 +92,10 @@ export function isEditMode(): boolean {
   return new URLSearchParams(location.search.toLowerCase()).has('edit')
 }
 
-// Leaves edit mode: same page without `?edit`. The beforeunload handler still warns while a save is pending.
+// Leaves edit mode: same page without `?edit` (and without `cms-url`: the page this URL serves). The beforeunload handler still warns while a save is pending.
 export function exitEditMode(): void {
   const url = new URL(location.href)
-  for (const key of [...url.searchParams.keys()]) if (key.toLowerCase() === 'edit') url.searchParams.delete(key)
+  for (const key of [...url.searchParams.keys()]) if (key.toLowerCase() === 'edit' || key === 'cms-url') url.searchParams.delete(key)
   location.href = url.toString()
 }
 
@@ -122,7 +136,7 @@ export function isReturningEditor(): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Top edit bar:  [ status ] [ transient actions ] ........ [ Texts ] [ ↓ ] [ ↑ ] [ ⤓ ] [ ⚙ ] [ ? ] [ × ]
+// Top edit bar:  [ status ] [ transient actions ] ........ [ Pages ] [ Texts ] [ ↓ ] [ ↑ ] [ ⤓ ] [ ⚙ ] [ ? ] [ × ]
 // ↓ pulls from GitHub, ↑ pushes (publishes); both only in browser mode. ⤓ downloads the built site as a .zip.
 // ---------------------------------------------------------------------------
 export const barActions = {
@@ -130,6 +144,7 @@ export const barActions = {
   onPublish: () => {},
   onDownloadSite: () => {},
   onTexts: () => {},
+  onPages: () => {},
   onSettings: () => {},
 }
 
@@ -164,6 +179,7 @@ export function ensureBar(): HTMLElement {
   actions.className = 'cms-actions'
   const spacer = document.createElement('span')
   spacer.className = 'cms-spacer'
+  const pagesBtn = button('Pages', 'cms-pages', () => barActions.onPages(), 'Pages: list, edit, view, create and delete')
   const texts = button('Texts', 'cms-texts', () => barActions.onTexts())
   const pull = button('↓', 'cms-pull cms-icon', () => barActions.onPull(), 'Pull: get the latest changes from GitHub')
   const publish = button('↑', 'cms-publish cms-icon cms-primary', () => barActions.onPublish(), 'Push: publish your changes to GitHub')
@@ -171,8 +187,8 @@ export function ensureBar(): HTMLElement {
   const gear = button('⚙', 'cms-gear cms-icon', () => barActions.onSettings(), 'GitHub settings')
   const help = button('?', 'cms-help cms-icon', showAbout, 'About cmsfree')
   const done = button('×', 'cms-done cms-icon', exitEditMode, 'Exit edit mode')
-  for (const b of [texts, pull, publish, site, gear]) b.style.display = 'none'
-  bar.append(msg, actions, spacer, texts, pull, publish, site, gear, help, done)
+  for (const b of [pagesBtn, texts, pull, publish, site, gear]) b.style.display = 'none'
+  bar.append(msg, actions, spacer, pagesBtn, texts, pull, publish, site, gear, help, done)
   document.body.prepend(bar)
   document.body.style.paddingTop = `${BAR_HEIGHT}px` // push the page down below the fixed bar
   return bar
@@ -193,6 +209,7 @@ export function setButtons(b: { texts?: boolean; publish?: boolean; publishEnabl
   const set = (sel: string, show: boolean | undefined) => {
     if (show !== undefined) (bar.querySelector(sel) as HTMLElement).style.display = show ? '' : 'none'
   }
+  set('.cms-pages', b.texts)
   set('.cms-texts', b.texts)
   set('.cms-pull', b.publish)
   set('.cms-publish', b.publish)

@@ -9,7 +9,7 @@
 </head>
 <body>
   <header class="site-header">
-    <a href="#home" class="brand">{% cms_text "brand" %}</a>
+    <a href="#home" class="brand"><img class="logo" src="{{ "/images/logo.svg" | rel }}" alt="{{ "brand" | t }}" width="220" height="56"></a>
     <nav>
       <a href="#about">{% cms_text "menu_about" %}</a>
       <a href="#services">{% cms_text "menu_services" %}</a>
@@ -18,14 +18,17 @@
 
   <main>
     <section id="home" class="hero">
-      {% cms_block "HERO.md" %}
+      <img src="{{ "/images/hero-bakery.svg" | rel }}" alt="" width="900" height="500">
+      <div class="hero-text">{% cms_block "HERO.md" %}</div>
     </section>
 
     <section id="about" class="about">
-      {% cms_block "ABOUT.md" %}
+      <img src="{{ "/images/about-team.svg" | rel }}" alt="" width="700" height="420" loading="lazy">
+      <div>{% cms_block "ABOUT.md" %}</div>
     </section>
 
     <section id="services" class="services">
+      <img class="banner" src="{{ "/images/services-cakes.svg" | rel }}" alt="" width="700" height="420" loading="lazy">
       <h2>{% cms_text "services_title" %}</h2>
       <ol class="cards">{% cms_items "SERVICES.md" %}</ol>
     </section>

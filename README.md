@@ -1,5 +1,7 @@
 # cmsfree ✎
 
+**Try it out at https://cawoodm.github.io/cmsfree/**
+
 **A tiny CMS with no backend.** Edit your static site in the browser. Your edits are plain Markdown files which you publish to GitHub; the site's own build (Eleventy) renders and deploys them.
 
 Add `?edit` to any page and a dormant script (`cms.js`) wakes up, loads the site's source files, renders the whole site in the browser and turns the live page into an editor, so every edit shows at once. Without `?edit` it does nothing.

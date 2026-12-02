@@ -23,6 +23,10 @@ const CSS = `
 .cms-btn.cms-primary{background:#3b82f6;border-color:#3b82f6;color:#fff}
 .cms-btn.cms-primary:hover:not(:disabled){background:#2f6fd6}
 .cms-icon{padding:6px 9px}
+.cms-btn svg{display:block}
+.cms-icon:has(svg){padding:5px 8px}
+.cms-btn.cms-copy{flex:none;padding:3px;border:none;opacity:.6}
+.cms-btn.cms-copy:hover{opacity:1}
 .cms-btn.cms-alert{background:#d97706;border-color:#d97706;color:#fff}
 .cms-btn.cms-alert:hover:not(:disabled){background:#b45f05}
 .cms-launch{position:fixed;top:0;left:0;z-index:2147483000;width:26px;height:26px;padding:0;border:none;border-bottom-right-radius:8px;cursor:pointer;background:#22262b;color:#e8eaed;font:14px/26px system-ui,sans-serif;opacity:.35;transition:opacity .15s}
@@ -153,6 +157,26 @@ export interface BarAction {
   onClick: () => void
 }
 
+const svg = (body: string) =>
+  `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
+const ICON_COG = svg(
+  '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+)
+const ICON_COPY = svg('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>')
+const ICON_CHECK = svg('<polyline points="20 6 9 17 4 12"/>')
+
+// Copies the whole status message (the bar may cut it off) and shows a tick for a moment.
+async function copyStatus(btn: HTMLButtonElement): Promise<void> {
+  const text = (document.querySelector('#cms-bar .cms-msg') as HTMLElement | null)?.textContent ?? ''
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    return
+  }
+  btn.innerHTML = ICON_CHECK
+  setTimeout(() => (btn.innerHTML = ICON_COPY), 1200)
+}
+
 function button(label: string, cls: string, onClick: () => void, title?: string): HTMLButtonElement {
   const b = document.createElement('button')
   b.type = 'button'
@@ -184,11 +208,15 @@ export function ensureBar(): HTMLElement {
   const pull = button('↓', 'cms-pull cms-icon', () => barActions.onPull(), 'Pull: get the latest changes from GitHub')
   const publish = button('↑', 'cms-publish cms-icon cms-primary', () => barActions.onPublish(), 'Push: publish your changes to GitHub')
   const site = button('⤓', 'cms-download-site cms-icon', () => barActions.onDownloadSite(), 'Download the site: the built pages (unpublished edits included) plus static/ from GitHub, as a .zip')
-  const gear = button('⚙', 'cms-gear cms-icon', () => barActions.onSettings(), 'GitHub settings')
+  const gear = button('', 'cms-gear cms-icon', () => barActions.onSettings(), 'GitHub settings')
+  gear.innerHTML = ICON_COG
+  const copy = button('', 'cms-copy', () => void copyStatus(copy), 'Copy the full message')
+  copy.innerHTML = ICON_COPY
+  copy.style.display = 'none'
   const help = button('?', 'cms-help cms-icon', showAbout, 'About cmsfree')
   const done = button('×', 'cms-done cms-icon', exitEditMode, 'Exit edit mode')
-  for (const b of [pagesBtn, texts, pull, publish, site, gear]) b.style.display = 'none'
-  bar.append(msg, actions, spacer, pagesBtn, texts, pull, publish, site, gear, help, done)
+  for (const b of [pagesBtn, texts, pull, publish, site]) b.style.display = 'none'
+  bar.append(msg, copy, actions, spacer, pagesBtn, texts, pull, publish, site, gear, help, done)
   document.body.prepend(bar)
   document.body.style.paddingTop = `${BAR_HEIGHT}px` // push the page down below the fixed bar
   return bar
@@ -197,7 +225,10 @@ export function ensureBar(): HTMLElement {
 // Set the status message plus optional inline action buttons.
 export function setStatus(message: string, ...actions: BarAction[]): void {
   const bar = ensureBar()
-  ;(bar.querySelector('.cms-msg') as HTMLElement).textContent = message
+  const msg = bar.querySelector('.cms-msg') as HTMLElement
+  msg.textContent = message
+  msg.title = message
+  ;(bar.querySelector('.cms-copy') as HTMLElement).style.display = message ? '' : 'none'
   const box = bar.querySelector('.cms-actions') as HTMLElement
   box.textContent = ''
   for (const a of actions) box.append(button(a.label, '', a.onClick))

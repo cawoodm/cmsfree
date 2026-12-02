@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.1.0 (2026-12-02)
+
+- The settings button is a cog icon and always shows (also before a site is loaded).
+- A copy icon next to the status message copies the full message (the bar may cut it off; hovering shows it too).
+
 ## 6.0.0 (2026-12-01)
 
 - **Breaking: Hugo support removed; Eleventy is the only format** (`docs/ELEVENTY.md`). The `hugo/` partials, the Hugo samples, `docs/FORMAT.md`, `hugo.toml` handling and the per-range page patching are gone. A site is a folder with `cmsfree.json`; a pull without it fails. Samples moved from `samples/11ty/<name>` to `samples/<name>`; scripts: `dev`, `dev:multilingual`, `dev:blog`, `dev:unfolding`, `build:samples`.

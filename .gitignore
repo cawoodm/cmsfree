@@ -4,3 +4,4 @@ tmp/
 samples/*/dist/
 *.stackdump
 samples/*/static/cms.js
+_site/

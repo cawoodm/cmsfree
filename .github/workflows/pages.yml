@@ -1,0 +1,48 @@
+# Publishes the sample sites (samples/*: example-site, example-site-multilingual, blog, unfolding) to GitHub Pages:
+# https://<owner>.github.io/cmsfree/<sample>/. Needs Settings > Pages > Source: GitHub Actions.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build cms.js
+        run: npm run build
+      - name: Build the samples
+        run: npm run build:samples
+      - name: Assemble _site
+        run: node scripts/build-pages.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  # A separate job: deploy-pages cannot find an artifact uploaded in the same job.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

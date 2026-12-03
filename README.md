@@ -1,6 +1,6 @@
 # cmsfree ✎
 
-**Try it out at https://cawoodm.github.io/cmsfree/**
+**Try it out at https://cawoodm.github.io/cmsfree/** (each sample's **edit** link opens the editor on that sample: no token needed to edit in your browser; publishing asks for one).
 
 **A tiny CMS with no backend.** Edit your static site in the browser. Your edits are plain Markdown files which you publish to GitHub; the site's own build (Eleventy) renders and deploys them.
 

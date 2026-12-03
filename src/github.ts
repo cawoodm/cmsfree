@@ -21,16 +21,27 @@ export function detectSite(): { owner: string; repo: string } | null {
   return { owner, repo }
 }
 
-// Key of one site: the host, plus the repo on github.io (several sites share that origin).
-export function siteKey(): string {
+// Folder of the loaded cms.js, which a site serves from its root: "/cmsfree/blog/". Read while the script runs; document.currentScript
+// is null later (and for the dev server's module).
+const scriptDir = (() => {
+  const src = (document.currentScript as HTMLScriptElement | null)?.src
+  return src ? new URL('.', src).pathname : ''
+})()
+
+// Key of one site: the host plus the folder of cms.js, so several sites on one origin (the samples in one repo on github.io) keep their
+// own settings. Without that folder: the host, plus the repo on github.io (the old key, still read as a fallback).
+function oldSiteKey(): string {
   const d = detectSite()
   return d ? `${location.host}/${d.repo}` : location.host
+}
+export function siteKey(): string {
+  return scriptDir ? location.host + scriptDir.replace(/\/$/, '') : oldSiteKey()
 }
 
 export function loadSettings(): Settings {
   let s: Partial<Settings> = {}
   try {
-    s = JSON.parse(localStorage.getItem(SETTINGS_PREFIX + siteKey()) || '{}')
+    s = JSON.parse(localStorage.getItem(SETTINGS_PREFIX + siteKey()) || localStorage.getItem(SETTINGS_PREFIX + oldSiteKey()) || '{}')
   } catch {
     /* ignore malformed */
   }
@@ -305,7 +316,20 @@ function bytesFromBase64(b64: string): Uint8Array {
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
   return bytes
 }
-const fromBase64 = (b64: string) => new TextDecoder().decode(bytesFromBase64(b64))
+// One file of a commit as bytes. Without a token it comes from raw.githubusercontent.com (public repos, not counted against the
+// 60 unauthenticated API calls per hour; the URL names the commit, so no stale cache), with the API as the fallback.
+async function blobBytes(s: Settings, commit: string, repoFile: string, sha: string): Promise<Uint8Array> {
+  if (!s.token) {
+    try {
+      const res = await fetch(`https://raw.githubusercontent.com/${s.owner}/${s.repo}/${commit}/${repoFile.split('/').map(encodeURIComponent).join('/')}`)
+      if (res.ok) return new Uint8Array(await res.arrayBuffer())
+    } catch {
+      /* use the API */
+    }
+  }
+  const blob = await gh(s.token, 'GET', `${repoPath(s)}/git/blobs/${sha}`)
+  return bytesFromBase64(blob.content)
+}
 
 // Current head commit sha of the branch.
 export async function getHead(s: Settings): Promise<string> {
@@ -392,9 +416,10 @@ async function readTree(s: Settings, commit: string): Promise<{ tree: string; fi
 }
 
 // The files of static/ at the branch head, as bytes at their path below static/ (static/css/site.css -> css/site.css).
-// `onProgress(done, total)` after each file. Without a token every file is one unauthenticated API call (60 per hour).
+// `onProgress(done, total)` after each file.
 export async function fetchStatic(s: Settings, onProgress?: (done: number, total: number) => void): Promise<Record<string, Uint8Array>> {
-  const { entries } = await readRepoTree(s, await getHead(s))
+  const commit = await getHead(s)
+  const { entries } = await readRepoTree(s, commit)
   const prefix = toRepoPath(s, 'static/')
   const blobs = entries.filter((e) => e.type === 'blob' && e.path.startsWith(prefix))
   const out: Record<string, Uint8Array> = {}
@@ -402,8 +427,7 @@ export async function fetchStatic(s: Settings, onProgress?: (done: number, total
   for (let i = 0; i < blobs.length; i += 8) {
     await Promise.all(
       blobs.slice(i, i + 8).map(async (e) => {
-        const blob = await gh(s.token, 'GET', `${repoPath(s)}/git/blobs/${e.sha}`)
-        out[e.path.slice(prefix.length)] = bytesFromBase64(blob.content)
+        out[e.path.slice(prefix.length)] = await blobBytes(s, commit, e.path, e.sha)
         onProgress?.(++done, blobs.length)
       }),
     )
@@ -423,8 +447,7 @@ export async function pull(s: Settings): Promise<{ files: Record<string, string>
   for (let i = 0; i < paths.length; i += 8) {
     await Promise.all(
       paths.slice(i, i + 8).map(async (p) => {
-        const blob = await gh(s.token, 'GET', `${repoPath(s)}/git/blobs/${files[p]}`)
-        texts[p] = fromBase64(blob.content)
+        texts[p] = new TextDecoder().decode(await blobBytes(s, commit, toRepoPath(s, p), files[p]))
       }),
     )
   }

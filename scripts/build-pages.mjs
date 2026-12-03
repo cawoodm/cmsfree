@@ -20,7 +20,10 @@ for (const s of samples) {
   if (!existsSync(dist)) throw new Error(`${dist} is missing: run npm run build:samples first`)
   cpSync(dist, path.join(out, s.name), { recursive: true })
 }
-const items = samples.map((s) => `    <li><a href="${s.name}/${s.start}">${s.title}</a> · <a href="${s.name}/${s.start}?edit">edit</a></li>`).join('\n')
+// Edit link: cmsfree's setup link (settings in the fragment) for the sample's folder in this repo, no token. Anyone can pull and edit
+// in their browser; publishing asks for a token with write access.
+const setup = (name) => Buffer.from(JSON.stringify({ v: 1, owner: 'cawoodm', repo: 'cmsfree', branch: 'main', subdir: `samples/${name}`, token: '' })).toString('base64url')
+const items = samples.map((s) => `    <li><a href="${s.name}/${s.start}">${s.title}</a> · <a href="${s.name}/${s.start}?edit#cmsfree=${setup(s.name)}">edit</a></li>`).join('\n')
 writeFileSync(
   path.join(out, 'index.html'),
   `<!DOCTYPE html>
@@ -33,7 +36,7 @@ writeFileSync(
 </head>
 <body>
   <h1>cmsfree samples</h1>
-  <p>Static sites built with Eleventy from <a href="https://github.com/cawoodm/cmsfree/tree/main/samples">samples/</a>. Add <code>?edit</code> to a page to edit it with cmsfree.</p>
+  <p>Static sites built with Eleventy from <a href="https://github.com/cawoodm/cmsfree/tree/main/samples">samples/</a>. Open <b>edit</b> to try cmsfree: it pulls the sample from this public repo, no token needed. Your edits stay in your browser; publishing needs a GitHub token with write access.</p>
   <ul>
 ${items}
   </ul>

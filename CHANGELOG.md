@@ -1,5 +1,10 @@
 # Changelog
 
+## 6.2.0 (2026-12-03)
+
+- Settings are stored per site folder (the folder cms.js loads from), so several sites on one origin, such as the samples in one repo on github.io, keep their own repo and Site folder. Settings under the old key are still read.
+- Without a token, pull and ⤓ read the files from raw.githubusercontent.com instead of the API, so a public site no longer uses up the 60 unauthenticated API calls per hour.
+
 ## 6.1.0 (2026-12-02)
 
 - The settings button is a cog icon and always shows (also before a site is loaded).

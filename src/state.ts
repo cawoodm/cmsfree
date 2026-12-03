@@ -35,7 +35,7 @@ export const model = new Map<string, string>()
 
 export const state = {
   root: null as FileSystemDirectoryHandle | null, // OPFS site folder
-  siteKey: '', // per-site key for the settings (host + first path segment on github.io)
+  siteKey: '', // per-site key for the settings (host + folder of cms.js; see siteKey in github.ts)
   langs: [] as string[], // `languages` of cmsfree.json (sorted). [] = single-language site
   defaultLang: 'en', // `defaultLang` of cmsfree.json
   lang: 'en', // language of the page being edited (the default language on a single-language site)

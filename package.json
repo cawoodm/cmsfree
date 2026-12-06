@@ -1,13 +1,13 @@
 {
   "name": "cmsfree",
   "private": true,
-  "version": "6.2.0",
+  "version": "6.3.0",
   "scripts": {
     "dev": "npm run build:samples && vite",
     "dev:multilingual": "npm run build:samples && vite --mode multilingual",
     "dev:blog": "npm run build:samples && vite --mode blog",
     "dev:unfolding": "npm run build:samples && vite --mode unfolding",
-    "build": "vite build && vite build --mode engine",
+    "build": "vite build && vite build --mode engine && vite build --mode sw",
     "build:samples": "node scripts/build-11ty-samples.mjs",
     "preview": "node scripts/serve-static.mjs samples/example-site/dist 4173"
   },

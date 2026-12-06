@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.3.0 (2026-12-06)
+
+- **Local preview.** **Preview** in the bar opens the site as built in the browser, unpublished edits and new pages included, at its real URLs and without edit mode, so a change can be checked without pushing and waiting for the build. A service worker (`cms-sw.js`, new in `dist/`) serves the pages from the browser's build; `static/` files come from the deployed site. A badge in view mode goes back to editing or exits the preview. Sites must copy `dist/cms-sw.js` into `static/` next to `cms.js`.
+
 ## 6.2.0 (2026-12-03)
 
 - Settings are stored per site folder (the folder cms.js loads from), so several sites on one origin, such as the samples in one repo on github.io, keep their own repo and Site folder. Settings under the old key are still read.

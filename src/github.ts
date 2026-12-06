@@ -28,6 +28,9 @@ const scriptDir = (() => {
   return src ? new URL('.', src).pathname : ''
 })()
 
+// URL folder the site is served from ("/" or "/repo/"): the folder of cms.js, "/" when unknown (the dev server's module).
+export const siteBase = (): string => scriptDir || '/'
+
 // Key of one site: the host plus the folder of cms.js, so several sites on one origin (the samples in one repo on github.io) keep their
 // own settings. Without that folder: the host, plus the repo on github.io (the old key, still read as a fallback).
 function oldSiteKey(): string {

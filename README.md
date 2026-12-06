@@ -18,7 +18,7 @@ The site is an [Eleventy](https://www.11ty.dev/) site in the cmsfree format: Liq
 
 ## Setup
 
-Copy `dist/cms.js` and `dist/cms-engine.js` into your site's `static/`, load `cms.js` from your layout (see the samples). Then open your site with `?edit` and click the config icon to link your github repo where your content will live:
+Copy `dist/cms.js`, `dist/cms-engine.js` and `dist/cms-sw.js` into your site's `static/` (at the site root, next to each other), load `cms.js` from your layout (see the samples). Then open your site with `?edit` and click the config icon to link your github repo where your content will live:
 
 ![GitHub Settings](docs/settings.png)
 
@@ -29,7 +29,7 @@ your-site/
   content/**/*.md                    pages, and blocks in content/blocks/NAME.md (NAME.<lang>.md in other languages)
   data/NAME.json                     global data
   i18n/<lang>.yaml                   short strings
-  static/cms.js, static/cms-engine.js   the cmsfree editor (this repo's dist/)
+  static/cms.js, static/cms-engine.js, static/cms-sw.js   the cmsfree editor (this repo's dist/)
 ```
 
 See [docs/ELEVENTY.md](docs/ELEVENTY.md) for the format, the templates and the edit markers.
@@ -38,13 +38,15 @@ See [docs/ELEVENTY.md](docs/ELEVENTY.md) for the format, the templates and the e
 
 While you are editing, your content is stored in the browser (OPFS) and synced with the GitHub repo. **↑ Push** makes one commit; your site's build deploys it. **↓ Pull** brings in newer commits. To get the files out without GitHub, use **Download .zip** in the settings (⚙): the site files as they are in the browser, unpublished edits included. **⤓** in the bar downloads the built site instead (the HTML pages plus `static/` from GitHub).
 
+**Preview** in the bar shows the site as built in your browser, unpublished edits and new pages included, at its real URLs and without edit mode, so you can click through it before you push. A service worker (`cms-sw.js`) serves the pages from the browser's build; images, CSS and other `static/` files come from the deployed site. Only your browser sees the preview. The badge in the bottom left corner goes back to editing or exits the preview.
+
 Pages and posts: double-click a title or body, or use ✎ on a page or list item. A list of pages gets **＋ New** and **🗑** per item; the **Pages** panel lists every page.
 
 ## Try the example
 
 ```bash
 npm install
-npm run build                # dist/cms.js + dist/cms-engine.js
+npm run build                # dist/cms.js + dist/cms-engine.js + dist/cms-sw.js
 npm run dev                  # builds the samples, serves samples/example-site at http://localhost:5173/
 npm run dev:multilingual     # samples/example-site-multilingual (/en/, /de/)
 npm run dev:blog             # samples/blog (pages, posts)

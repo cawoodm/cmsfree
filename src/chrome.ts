@@ -31,6 +31,10 @@ const CSS = `
 .cms-btn.cms-alert:hover:not(:disabled){background:#b45f05}
 .cms-launch{position:fixed;top:0;left:0;z-index:2147483000;width:26px;height:26px;padding:0;border:none;border-bottom-right-radius:8px;cursor:pointer;background:#22262b;color:#e8eaed;font:14px/26px system-ui,sans-serif;opacity:.35;transition:opacity .15s}
 .cms-launch:hover{opacity:1}
+.cms-preview{position:fixed;left:8px;bottom:8px;z-index:2147483000;display:flex;align-items:center;gap:6px;padding:5px 6px 5px 10px;border-radius:8px;background:#22262b;color:#e8eaed;font:12px/1 system-ui,sans-serif;box-shadow:0 1px 6px rgba(0,0,0,.4)}
+.cms-preview span{font-weight:600;color:#fbbf24}
+.cms-preview button{font:inherit;padding:4px 8px;border:1px solid #5a6270;border-radius:5px;background:transparent;color:inherit;cursor:pointer}
+.cms-preview button:hover{background:#33383f}
 .cms-overlay{position:absolute;top:0;left:0;width:0;height:0;z-index:2147482000}
 .cms-pencil{position:absolute;width:26px;height:26px;padding:0;border:none;border-radius:50%;background:#3b82f6;color:#fff;font:14px/26px system-ui,sans-serif;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.4);opacity:.66}
 .cms-pencil:hover{opacity:1}
@@ -140,13 +144,15 @@ export function isReturningEditor(): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Top edit bar:  [ status ] [ transient actions ] ........ [ Pages ] [ Texts ] [ ↓ ] [ ↑ ] [ ⤓ ] [ ⚙ ] [ ? ] [ × ]
+// Top edit bar:  [ status ] [ transient actions ] ........ [ Pages ] [ Texts ] [ Preview ] [ ↓ ] [ ↑ ] [ ⤓ ] [ ⚙ ] [ ? ] [ × ]
 // ↓ pulls from GitHub, ↑ pushes (publishes); both only in browser mode. ⤓ downloads the built site as a .zip.
+// Preview serves the site from the build in this browser (service worker, preview.ts) and leaves edit mode.
 // ---------------------------------------------------------------------------
 export const barActions = {
   onPull: () => {},
   onPublish: () => {},
   onDownloadSite: () => {},
+  onPreview: () => {},
   onTexts: () => {},
   onPages: () => {},
   onSettings: () => {},
@@ -205,6 +211,7 @@ export function ensureBar(): HTMLElement {
   spacer.className = 'cms-spacer'
   const pagesBtn = button('Pages', 'cms-pages', () => barActions.onPages(), 'Pages: list, edit, view, create and delete')
   const texts = button('Texts', 'cms-texts', () => barActions.onTexts())
+  const preview = button('Preview', 'cms-preview-btn', () => barActions.onPreview(), 'Preview: browse the site as built in this browser (unpublished edits included), without edit mode')
   const pull = button('↓', 'cms-pull cms-icon', () => barActions.onPull(), 'Pull: get the latest changes from GitHub')
   const publish = button('↑', 'cms-publish cms-icon cms-primary', () => barActions.onPublish(), 'Push: publish your changes to GitHub')
   const site = button('⤓', 'cms-download-site cms-icon', () => barActions.onDownloadSite(), 'Download the site: the built pages (unpublished edits included) plus static/ from GitHub, as a .zip')
@@ -215,8 +222,8 @@ export function ensureBar(): HTMLElement {
   copy.style.display = 'none'
   const help = button('?', 'cms-help cms-icon', showAbout, 'About cmsfree')
   const done = button('×', 'cms-done cms-icon', exitEditMode, 'Exit edit mode')
-  for (const b of [pagesBtn, texts, pull, publish, site]) b.style.display = 'none'
-  bar.append(msg, copy, actions, spacer, pagesBtn, texts, pull, publish, site, gear, help, done)
+  for (const b of [pagesBtn, texts, preview, pull, publish, site]) b.style.display = 'none'
+  bar.append(msg, copy, actions, spacer, pagesBtn, texts, preview, pull, publish, site, gear, help, done)
   document.body.prepend(bar)
   document.body.style.paddingTop = `${BAR_HEIGHT}px` // push the page down below the fixed bar
   return bar
@@ -245,6 +252,7 @@ export function setButtons(b: { texts?: boolean; publish?: boolean; publishEnabl
   set('.cms-pull', b.publish)
   set('.cms-publish', b.publish)
   set('.cms-download-site', b.download)
+  set('.cms-preview-btn', b.download)
   set('.cms-gear', b.gear)
   if (b.publishEnabled !== undefined) (bar.querySelector('.cms-publish') as HTMLButtonElement).disabled = !b.publishEnabled
   if (b.remoteChanged !== undefined) bar.querySelector('.cms-pull')!.classList.toggle('cms-alert', b.remoteChanged)

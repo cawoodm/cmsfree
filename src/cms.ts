@@ -13,8 +13,8 @@ import { model, state } from './state'
 import type { Settings } from './state'
 import { listFiles, opfsSiteRoot, readText } from './disk'
 import { BUILD_DIR, buildWritten } from './build'
-import { buildOk, liveRender } from './live'
-import { barActions, isEditMode, isReturningEditor, rememberEditor, setButtons, setStatus, showEditLauncher, showError } from './chrome'
+import { buildOk, cmsUrlParam, liveRender } from './live'
+import { barActions, enterEditMode, isEditMode, isReturningEditor, rememberEditor, setButtons, setStatus, showEditLauncher, showError } from './chrome'
 import {
   ConflictError,
   checkSettings,
@@ -26,12 +26,14 @@ import {
   publish,
   pull,
   settingsComplete,
+  siteBase,
   siteFolderName,
   siteKey,
   toRepoPath,
   watchBuild,
 } from './github'
 import { download, zip } from './zip'
+import { inPreview, showPreviewBadge, startPreview } from './preview'
 import { changedFiles, flush, loadModel, readMeta, replaceContent, updateStatus, writeMeta } from './store'
 import { bindPage, initLang, openPages, openTexts, rangeCounts, renderAll } from './page'
 
@@ -217,6 +219,7 @@ async function runPublish(): Promise<void> {
 barActions.onPull = () => void runPull()
 barActions.onPublish = () => void runPublish()
 barActions.onDownloadSite = () => void downloadSite()
+barActions.onPreview = () => void runPreview()
 barActions.onTexts = () => openTexts()
 barActions.onPages = () => openPages()
 barActions.onSettings = () => {
@@ -274,6 +277,29 @@ async function downloadSite(): Promise<void> {
   }
 }
 
+// Preview: a fresh build (unpublished edits included) served by the preview worker at the site's real URLs, without edit mode.
+// The page shown here (or the one ?cms-url shows) opens; the view-mode badge leaves the preview again.
+async function runPreview(): Promise<void> {
+  if (busy) return
+  busy = true
+  try {
+    await flush()
+    setStatus('Building the site…')
+    await liveRender()
+    if (!buildOk) return
+    await buildWritten()
+    setStatus('Starting the preview…')
+    const base = siteBase()
+    await startPreview(base, siteFolderName(loadSettings()))
+    const shown = cmsUrlParam()
+    location.href = (shown ? base + shown.replace(/^\/+/, '') : location.pathname) + location.hash
+  } catch (err) {
+    setStatus('Preview failed: ' + (err as Error).message)
+  } finally {
+    busy = false
+  }
+}
+
 // The site files loaded, but the page has no block markers, so there are no pencils to click.
 function warnIfNoBlocks(): void {
   const { blocks, pages, strings } = rangeCounts()
@@ -288,8 +314,9 @@ function warnIfNoBlocks(): void {
 
 async function boot(): Promise<void> {
   if (!isEditMode()) {
-    // View mode: dormant, except a returning editor gets a re-entry pencil.
-    if (isReturningEditor()) showEditLauncher()
+    // View mode: dormant, except a returning editor gets a re-entry pencil, and the local preview its badge.
+    if (inPreview()) showPreviewBadge(siteBase(), enterEditMode)
+    else if (isReturningEditor()) showEditLauncher()
     return
   }
   setStatus('cmsfree: starting…') // show the edit bar immediately

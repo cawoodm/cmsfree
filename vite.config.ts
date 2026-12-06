@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, transformWithEsbuild } from 'vite'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,7 +20,7 @@ const sampleDir = (mode: string) => resolve(samplesDir, sampleName(mode))
 // IMPORTANT: nothing here is required at RUNTIME. Sites copy the built dist/cms.js
 // into their own repo (static/cms.js). Vite is only a dev convenience (serves the
 // rendered example, hot-swaps cms.ts) and the cms.js bundler.
-export default defineConfig(({ mode }) => mode === 'engine' ? engineBuild : ({
+export default defineConfig(({ mode }) => mode === 'engine' ? engineBuild : mode === 'sw' ? swBuild : ({
   root: resolve(sampleDir(mode), 'dist'),
   publicDir: false,
   // Shown in the editor's "?" dialog (src/chrome.ts).
@@ -51,6 +51,15 @@ export default defineConfig(({ mode }) => mode === 'engine' ? engineBuild : ({
         if (ctx.file.startsWith(samplesDir.replace(/\\/g, '/') + '/')) return []
       },
       configureServer(server) {
+        // The preview service worker (src/sw.ts, self-contained) compiled on request, as the site would serve cms-sw.js.
+        server.middlewares.use(async (req, res, next) => {
+          if (!/\/cms-sw\.js(\?|$)/.test(req.url ?? '')) return next()
+          const file = resolve(repoRoot, 'src/sw.ts')
+          const { code } = await transformWithEsbuild(readFileSync(file, 'utf8'), file, { loader: 'ts' })
+          res.setHeader('Content-Type', 'text/javascript')
+          res.setHeader('Cache-Control', 'no-store')
+          res.end(code)
+        })
         // A page that adds cms.js from a script (the loader that skips it for visitors) gets the TypeScript entry too.
         server.middlewares.use((req, res, next) => {
           if (!/\/cms\.js(\?|$)/.test(req.url ?? '')) return next()
@@ -96,5 +105,16 @@ const engineBuild = defineConfig({
     copyPublicDir: false,
     lib: { entry: resolve(repoRoot, 'src/eleventy/browser.ts'), formats: ['es'], fileName: () => 'cms-engine.js' },
     rollupOptions: { output: { inlineDynamicImports: true } },
+  },
+})
+
+// `vite build --mode sw`: the local preview's service worker, dist/cms-sw.js (src/sw.ts). Sites copy it next to cms.js.
+const swBuild = defineConfig({
+  publicDir: false,
+  build: {
+    outDir: resolve(repoRoot, 'dist'),
+    emptyOutDir: false,
+    copyPublicDir: false,
+    lib: { entry: resolve(repoRoot, 'src/sw.ts'), name: 'cmsfreeSw', formats: ['iife'], fileName: () => 'cms-sw.js' },
   },
 })

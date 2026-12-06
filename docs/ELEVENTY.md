@@ -19,7 +19,7 @@ content/blocks/NAME.md           block, default language (not a page)
 content/blocks/NAME.<lang>.md    block in another language
 data/NAME.json                   global data `NAME`
 i18n/<lang>.yaml                 strings, one "key: text" line each
-static/**                        copied as is (CSS, images, fonts, JS, cms.js, cms-engine.js)
+static/**                        copied as is (CSS, images, fonts, JS, cms.js, cms-engine.js, cms-sw.js)
 ```
 
 `cmsfree.json`: `languages` (list; omit for one language), `defaultLang` (default: first language, else `en`); every key is
@@ -80,7 +80,7 @@ Every page goes to `<outDir>/<url>/index.html`, then `static/` is copied. A site
 
 ## Dev
 
-`npm run build` (writes `dist/cms.js` and `dist/cms-engine.js`), then `npm run dev` (samples/example-site), `npm run dev:multilingual`, `npm run dev:blog` or `npm run dev:unfolding`. The dev server serves the sample's built pages and the
+`npm run build` (writes `dist/cms.js`, `dist/cms-engine.js` and `dist/cms-sw.js`), then `npm run dev` (samples/example-site), `npm run dev:multilingual`, `npm run dev:blog` or `npm run dev:unfolding`. The dev server serves the sample's built pages and the
 live `src/`; the editor gets the site files from GitHub as on a real site (set owner/repo/branch with ⚙).
 
 ## Known limits

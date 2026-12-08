@@ -9,7 +9,7 @@
 //
 // This entry module wires the pieces together; each concern lives in its own
 // module (state, disk, format, store, github, page, chrome).
-import { model, state } from './state'
+import { media, model, state } from './state'
 import type { Settings } from './state'
 import { listFiles, opfsSiteRoot, readText } from './disk'
 import { BUILD_DIR, buildWritten } from './build'
@@ -33,7 +33,8 @@ import {
 } from './github'
 import { download, zip } from './zip'
 import { changedFiles, flush, loadModel, readMeta, replaceContent, updateStatus, writeMeta } from './store'
-import { bindPage, initLang, openPages, openTexts, rangeCounts, renderAll } from './page'
+import { bindPage, initLang, openMedia, openPages, openTexts, rangeCounts, renderAll } from './page'
+import { canEncodeWebp } from './image'
 
 let stopWatch: (() => void) | null = null
 
@@ -55,8 +56,8 @@ async function pullInto(s: Settings): Promise<void> {
   for (;;) {
     try {
       setStatus('Pulling the site from GitHub…')
-      const { files, meta } = await pull(s)
-      await replaceContent(files, meta)
+      const { files, media: mediaFiles, meta } = await pull(s)
+      await replaceContent(files, mediaFiles, meta)
       return
     } catch (err) {
       await new Promise<void>((resolve) =>
@@ -148,13 +149,17 @@ async function runPull(): Promise<void> {
       return
     }
     const files = { ...remote.files }
+    const mediaFiles = { ...remote.media }
     for (const f of local) {
       if (both.includes(f.path)) continue
-      if (f.deleted)
-        delete files[f.path] // deleted here, GitHub did not change it: stays deleted
+      if (f.deleted) {
+        // deleted here, GitHub did not change it: stays deleted
+        delete files[f.path]
+        delete mediaFiles[f.path]
+      } else if (f.bytes) mediaFiles[f.path] = f.bytes
       else files[f.path] = f.text
     }
-    await replaceContent(files, remote.meta)
+    await replaceContent(files, mediaFiles, remote.meta)
     initLang()
     renderAll()
     await updateStatus()
@@ -193,7 +198,7 @@ async function runPublish(): Promise<void> {
     if (res.moved) {
       // The branch had other changes: take them in so local files match the new base.
       const pulled = await pull(s)
-      await replaceContent(pulled.files, pulled.meta)
+      await replaceContent(pulled.files, pulled.media, pulled.meta)
       renderAll()
     }
     stopWatch = watchBuild(s, res.meta.commit, (b) => {
@@ -219,6 +224,7 @@ barActions.onPublish = () => void runPublish()
 barActions.onDownloadSite = () => void downloadSite()
 barActions.onTexts = () => openTexts()
 barActions.onPages = () => openPages()
+barActions.onMedia = () => openMedia()
 barActions.onSettings = () => {
   // Another repo, branch or site folder means another local copy: reload to load it.
   const before = siteFolderName(loadSettings())
@@ -234,8 +240,9 @@ barActions.onSettings = () => {
 async function downloadZip(): Promise<void> {
   await flush()
   const s = loadSettings()
-  const files: Record<string, string> = {}
+  const files: Record<string, string | Uint8Array> = {}
   for (const [path, text] of model) files[toRepoPath(s, path)] = text
+  for (const [path, bytes] of media) files[toRepoPath(s, path)] = bytes
   download(await zip(files), `${s.repo}-${s.branch}-${new Date().toISOString().slice(0, 10)}.zip`)
 }
 
@@ -253,9 +260,11 @@ async function downloadSite(): Promise<void> {
     const files: Record<string, string | Uint8Array> = {}
     for (const p of await listFiles(BUILD_DIR)) files[p.slice(BUILD_DIR.length + 1)] = await readText(p)
     const pageCount = Object.keys(files).length
+    // Images (static/media/) come from this browser: unpublished uploads included, deleted ones left out.
+    for (const [p, bytes] of media) if (!(p.slice('static/'.length) in files)) files[p.slice('static/'.length)] = bytes
     const s = loadSettings()
     let note = ''
-    if (!settingsComplete(s)) note = ' GitHub settings are incomplete: pages only, no static/ files.'
+    if (!settingsComplete(s)) note = ' GitHub settings are incomplete: pages and images only, no other static/ files.'
     else {
       try {
         const stat = await fetchStatic(s, (done, total) => setStatus(`Fetching static files from GitHub… ${done}/${total}`))
@@ -306,6 +315,8 @@ async function boot(): Promise<void> {
   rememberEditor()
   initLang()
   await bindPage()
+  // Images: only where the browser can make WebP files (Chrome, Edge, Firefox; not Safari).
+  setButtons({ media: await canEncodeWebp() })
   warnIfNoBlocks()
   window.addEventListener('beforeunload', (e) => {
     if (state.savePending) {

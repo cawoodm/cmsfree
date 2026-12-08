@@ -1,12 +1,15 @@
 // Binds the live page to the model: finds the <!--cms:KEY-->…<!--/cms--> ranges,
 // overlays edit pencils, opens the editor and Texts dialogs, and re-renders the page.
-import { model, state } from './state'
-import { isBlockKey, isListKey, isMarkerClose, isPageKey, parseMarker, parseStrings, setString, splitKey, splitPageKey } from './format'
+import { media, model, state } from './state'
+import { isBlockKey, isImageKey, isListKey, isMarkerClose, isPageKey, parseMarker, parseStrings, setString, splitKey, splitPageKey } from './format'
 import { dialog } from './chrome'
 import { blockPath, setFile, stringsPath } from './store'
 import { cmsUrlParam, entryPage, liveRender, pageAt, urlOfFile } from './live'
 import { deletePage, openNewPage, openPageEditor, openPagesPanel } from './pages'
 import type { PageHooks } from './pages'
+import { insertAtCursor, markdownImage, openImageDialog, openMediaPanel } from './media'
+import type { MediaHooks } from './media'
+import { canEncodeWebp } from './image'
 
 interface Rng {
   key: string
@@ -23,6 +26,7 @@ interface Control {
 }
 
 let ranges: Rng[] = []
+let canUpload = false // this browser encodes WebP: image pencils and uploads (canEncodeWebp)
 let overlay: HTMLElement | null = null
 let controls: Control[] = []
 // A single click on a link inside a range waits this long (ms) for a possible second click before it navigates.
@@ -81,6 +85,9 @@ function scan(): void {
 // A list range (cms_list … cms_end): no pencil, not editable itself; it gets ＋ New and its items 🗑.
 const isList = (r: Rng) => isListKey(r.key)
 
+// An image range (cms_image): gets a pencil where uploads work.
+const isImage = (r: Rng) => isImageKey(r.key)
+
 // A page body range (it gets a pencil); page field ranges and strings open on double-click only.
 const isPageBody = (r: Rng) => isPageKey(r.key) && splitPageKey(r.key).field === null
 
@@ -88,7 +95,7 @@ const isPageBody = (r: Rng) => isPageKey(r.key) && splitPageKey(r.key).field ===
 export function rangeCounts(): { blocks: number; pages: number; strings: number } {
   const blocks = ranges.filter((r) => isBlockKey(r.key)).length
   const pages = ranges.filter(isPageBody).length
-  return { blocks, pages, strings: ranges.length - blocks - pages - ranges.filter(isList).length }
+  return { blocks, pages, strings: ranges.length - blocks - pages - ranges.filter(isList).length - ranges.filter(isImage).length }
 }
 
 function domRange(r: Rng): Range {
@@ -132,6 +139,12 @@ async function viewFile(file: string): Promise<void> {
 
 // What pages.ts needs from this module.
 const pageHooks: PageHooks = { onChange: () => rerender(), onView: viewFile }
+const mediaHooks: MediaHooks = { onChange: () => rerender() }
+
+// The Images panel (bar button).
+export function openMedia(): void {
+  void openMediaPanel(mediaHooks)
+}
 
 // ---------------------------------------------------------------------------
 // Overlay buttons: pencils on blocks and page bodies; ＋ New on lists, 🗑 on their items
@@ -173,6 +186,15 @@ function buildOverlay(): void {
       () => openEditor(r.key),
     )
   }
+  if (canUpload)
+    for (const r of ranges.filter(isImage))
+      add(
+        '✎',
+        'Replace the image ' + r.key.slice('image:'.length),
+        '',
+        () => domRange(r).getBoundingClientRect(),
+        () => openEditor(r.key),
+      )
   for (const list of ranges.filter(isList)) {
     const folder = list.key.slice(0, -1)
     // An empty list has no box of its own: use its parent's.
@@ -211,6 +233,10 @@ function placePencils(): void {
 // Editor dialog
 // ---------------------------------------------------------------------------
 export function openEditor(key: string): void {
+  if (isImageKey(key)) {
+    openImageDialog(key.slice('image:'.length), mediaHooks)
+    return
+  }
   if (isPageKey(key)) {
     const { path, field } = splitPageKey(key)
     openPageEditor(path, field, pageHooks.onChange)
@@ -225,6 +251,7 @@ export function openEditor(key: string): void {
     <p class="cms-note" hidden></p>
     <textarea spellcheck="true"></textarea>
     <div class="cms-row">
+      <button type="button" class="cms-btn cms-insert-image" hidden>Image…</button>
       <button type="button" class="cms-btn cms-cancel">Cancel</button>
       <button type="button" class="cms-btn cms-primary cms-ok">OK</button>
     </div>`
@@ -238,6 +265,12 @@ export function openEditor(key: string): void {
   const area = d.querySelector('textarea') as HTMLTextAreaElement
   area.value = found?.text ?? ''
   if (!block) area.style.minHeight = '8em'
+  // Blocks are Markdown: Image… inserts ![](/media/…) at the cursor (choose or upload).
+  const insert = d.querySelector('.cms-insert-image') as HTMLButtonElement
+  if (block && (canUpload || media.size)) {
+    insert.hidden = false
+    insert.addEventListener('click', () => void openMediaPanel(mediaHooks, true).then((n) => n && insertAtCursor(area, markdownImage(n))))
+  }
   const ok = () => {
     if (area.value !== (found?.text ?? '') || found?.fallback) apply(key, area.value)
     d.close()
@@ -349,6 +382,7 @@ function keepEditInLinks(): void {
 }
 
 export async function bindPage(): Promise<void> {
+  canUpload = await canEncodeWebp()
   // The served page shows the last build; render the local files instead.
   await liveRender()
   initLang()

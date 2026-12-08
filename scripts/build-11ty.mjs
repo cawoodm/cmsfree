@@ -2,6 +2,7 @@
 // The same setup as the editor's live preview, so the deployed HTML matches what editors saw.
 // Writes every page to <outDir>/<url>/index.html and copies <siteDir>/static/ as is. outDir defaults to <siteDir>/dist.
 import { build } from 'esbuild'
+import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -15,7 +16,7 @@ export async function buildSite(siteDir, outDir = path.join(siteDir, 'dist')) {
     // The shared setup is TypeScript: bundle it for Node first.
     const mod = path.join(tmp, 'site.mjs')
     await build({ entryPoints: [path.join(repoRoot, 'src/eleventy/site.ts')], bundle: true, platform: 'node', format: 'esm', outfile: mod, logLevel: 'error' })
-    const { configureSite, isSitePath } = await import(pathToFileURL(mod).href)
+    const { configureSite, imageSize, isMediaPath, isSitePath } = await import(pathToFileURL(mod).href)
     const { Eleventy } = await import('@11ty/eleventy')
 
     const files = {}
@@ -30,10 +31,22 @@ export async function buildSite(siteDir, outDir = path.join(siteDir, 'dist')) {
     walk('')
     if (!files['cmsfree.json']) throw new Error(`${siteDir}: no cmsfree.json (not an Eleventy-format site)`)
 
+    // Images in static/media/: size from the file header, version = first 8 of the git blob SHA (as the editor computes it).
+    const media = {}
+    const mediaDir = path.join(siteDir, 'static', 'media')
+    if (existsSync(mediaDir))
+      for (const name of readdirSync(mediaDir)) {
+        const rel = `static/media/${name}`
+        if (!isMediaPath(rel)) continue
+        const bytes = readFileSync(path.join(mediaDir, name))
+        const v = createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex').slice(0, 8)
+        media[rel] = { ...(imageSize(new Uint8Array(bytes)) ?? { w: 0, h: 0 }), v }
+      }
+
     // Input is an empty folder: every template comes from `files` (virtual templates), as in the browser.
     const input = path.join(tmp, 'input')
     mkdirSync(input)
-    const elev = new Eleventy(input, undefined, { quietMode: true, config: (cfg) => configureSite(cfg, files) })
+    const elev = new Eleventy(input, undefined, { quietMode: true, config: (cfg) => configureSite(cfg, files, media) })
     const pages = await elev.toJSON()
 
     rmSync(outDir, { recursive: true, force: true })

@@ -7,6 +7,7 @@ import { Liquid } from '@11ty/client/liquid'
 // @ts-expect-error: the package ships no types
 import { Markdown } from '@11ty/client/md'
 import { configureSite } from './site'
+import type { MediaInfo } from './site'
 
 export interface BuiltPage {
   url: string | false
@@ -14,14 +15,14 @@ export interface BuiltPage {
   content: string
 }
 
-// Renders the whole site from the given files (site path -> text). Throws on template errors.
-export async function buildSite(files: Record<string, string>): Promise<BuiltPage[]> {
+// Renders the whole site from the given files (site path -> text) and images (static/media/ path -> size + version). Throws on template errors.
+export async function buildSite(files: Record<string, string>, media: Record<string, MediaInfo> = {}): Promise<BuiltPage[]> {
   const elev = new Eleventy(undefined, undefined, {
     quietMode: true,
     config(cfg: any) {
       cfg.addEngine('liquid', Liquid)
       cfg.addEngine('md', Markdown)
-      configureSite(cfg, files)
+      configureSite(cfg, files, media)
     },
   })
   return (await elev.toJSON()) as BuiltPage[]

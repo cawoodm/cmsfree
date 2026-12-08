@@ -2,7 +2,7 @@
 // publish (changed files -> one commit via the Git Data API) and build status polling.
 // No storage and no page access: callers pass files in and get results back.
 import { dialog } from './chrome'
-import { SITE_CONFIG, blobSha, isSitePath } from './format'
+import { SITE_CONFIG, blobSha, isMediaPath, isSitePath } from './format'
 import { SETTINGS_PREFIX } from './state'
 import type { ChangedFile, Meta, Settings } from './state'
 
@@ -391,7 +391,7 @@ export async function checkSettings(s: Settings): Promise<Problem[]> {
 
 export class NoSiteError extends Error {}
 
-// The site files of a commit (isSitePath: pages, layouts, data, blocks, i18n strings, cmsfree.json): tree sha + { site path: blob sha }.
+// The site files of a commit (isSitePath: pages, layouts, data, blocks, i18n strings, cmsfree.json; isMediaPath: static/media/): tree sha + { site path: blob sha }.
 async function readRepoTree(s: Settings, commit: string): Promise<{ tree: string; entries: { path: string; type: string; sha: string }[] }> {
   const c = await gh(s.token, 'GET', `${repoPath(s)}/git/commits/${commit}`)
   const t = await gh(s.token, 'GET', `${repoPath(s)}/git/trees/${c.tree.sha}?recursive=1`)
@@ -404,7 +404,7 @@ async function readTree(s: Settings, commit: string): Promise<{ tree: string; fi
   const files: Record<string, string> = {}
   for (const e of entries) {
     const p = e.type === 'blob' ? fromRepoPath(s, e.path) : null
-    if (p && isSitePath(p)) files[p] = e.sha
+    if (p && (isSitePath(p) || isMediaPath(p))) files[p] = e.sha
   }
   // A wrong Site folder would pull nothing and silently keep the local copy: stop and name the folders that have a cmsfree.json.
   if (!files[SITE_CONFIG]) {
@@ -415,13 +415,13 @@ async function readTree(s: Settings, commit: string): Promise<{ tree: string; fi
   return { tree, files }
 }
 
-// The files of static/ at the branch head, as bytes at their path below static/ (static/css/site.css -> css/site.css).
-// `onProgress(done, total)` after each file.
+// The files of static/ at the branch head, as bytes at their path below static/ (static/css/site.css -> css/site.css). Images in
+// static/media/ are left out: the editor has them (with unpublished uploads). `onProgress(done, total)` after each file.
 export async function fetchStatic(s: Settings, onProgress?: (done: number, total: number) => void): Promise<Record<string, Uint8Array>> {
   const commit = await getHead(s)
   const { entries } = await readRepoTree(s, commit)
   const prefix = toRepoPath(s, 'static/')
-  const blobs = entries.filter((e) => e.type === 'blob' && e.path.startsWith(prefix))
+  const blobs = entries.filter((e) => e.type === 'blob' && e.path.startsWith(prefix) && !isMediaPath('static/' + e.path.slice(prefix.length)))
   const out: Record<string, Uint8Array> = {}
   let done = 0
   for (let i = 0; i < blobs.length; i += 8) {
@@ -438,20 +438,30 @@ export async function fetchStatic(s: Settings, onProgress?: (done: number, total
 // ---------------------------------------------------------------------------
 // Pull
 // ---------------------------------------------------------------------------
-// ref -> commit -> recursive tree -> blobs of the site files. Returns the texts and the new base.
-export async function pull(s: Settings): Promise<{ files: Record<string, string>; meta: Meta }> {
+// ref -> commit -> recursive tree -> blobs of the site files. Returns the texts, the media files (bytes) and the new base.
+export async function pull(s: Settings): Promise<{ files: Record<string, string>; media: Record<string, Uint8Array>; meta: Meta }> {
   const commit = await getHead(s)
   const { tree, files } = await readTree(s, commit)
   const texts: Record<string, string> = {}
+  const media: Record<string, Uint8Array> = {}
   const paths = Object.keys(files)
   for (let i = 0; i < paths.length; i += 8) {
     await Promise.all(
       paths.slice(i, i + 8).map(async (p) => {
-        texts[p] = new TextDecoder().decode(await blobBytes(s, commit, toRepoPath(s, p), files[p]))
+        const bytes = await blobBytes(s, commit, toRepoPath(s, p), files[p])
+        if (isMediaPath(p)) media[p] = bytes
+        else texts[p] = new TextDecoder().decode(bytes)
       }),
     )
   }
-  return { files: texts, meta: { commit, tree, files } }
+  return { files: texts, media, meta: { commit, tree, files } }
+}
+
+// Bytes as base64 for the API, in chunks (a spread of a large array overflows the call stack).
+function base64(bytes: Uint8Array): string {
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(bin)
 }
 
 // ---------------------------------------------------------------------------
@@ -490,11 +500,11 @@ export async function publish(s: Settings, changed: ChangedFile[], base: Meta): 
       entries.push({ path: toRepoPath(s, f.path), mode: '100644', type: 'blob', sha: null })
       continue
     }
-    const blob = await gh(s.token, 'POST', `${git}/blobs`, { content: f.text, encoding: 'utf-8' })
+    const blob = await gh(s.token, 'POST', `${git}/blobs`, f.bytes ? { content: base64(f.bytes), encoding: 'base64' } : { content: f.text, encoding: 'utf-8' })
     entries.push({ path: toRepoPath(s, f.path), mode: '100644', type: 'blob', sha: blob.sha })
   }
   const tree = await gh(s.token, 'POST', `${git}/trees`, { base_tree: baseTree, tree: entries })
-  const names = send.map((f) => (f.deleted ? '-' : '') + f.path.replace(/^content\//, '')).join(', ')
+  const names = send.map((f) => (f.deleted ? '-' : '') + f.path.replace(/^(content|static)\//, '')).join(', ')
   const commit = await gh(s.token, 'POST', `${git}/commits`, { message: `Edit content: ${names}`, tree: tree.sha, parents: [head] })
   await gh(s.token, 'PATCH', `${git}/refs/heads/${s.branch}`, { sha: commit.sha, force: false })
   const files = { ...base.files }

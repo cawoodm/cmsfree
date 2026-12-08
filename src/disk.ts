@@ -35,12 +35,23 @@ export async function readTextOrNull(path: string): Promise<string | null> {
   }
 }
 
-export async function writeText(path: string, text: string): Promise<void> {
+export async function readBytesOrNull(path: string): Promise<Uint8Array | null> {
+  try {
+    const parts = path.split('/')
+    const name = parts.pop()!
+    const fh = await (await dirAt(parts)).getFileHandle(name)
+    return new Uint8Array(await (await fh.getFile()).arrayBuffer())
+  } catch {
+    return null
+  }
+}
+
+export async function writeText(path: string, text: string | Uint8Array): Promise<void> {
   const parts = path.split('/')
   const name = parts.pop()!
   const fh = await (await dirAt(parts, true)).getFileHandle(name, { create: true })
   const w = await fh.createWritable()
-  await w.write(text)
+  await w.write(text as FileSystemWriteChunkType)
   await w.close()
 }
 

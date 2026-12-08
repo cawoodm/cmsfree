@@ -1,7 +1,7 @@
 {
   "name": "cmsfree",
   "private": true,
-  "version": "6.2.0",
+  "version": "6.3.0",
   "scripts": {
     "dev": "npm run build:samples && vite",
     "dev:multilingual": "npm run build:samples && vite --mode multilingual",

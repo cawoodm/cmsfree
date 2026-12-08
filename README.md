@@ -29,6 +29,7 @@ your-site/
   content/**/*.md                    pages, and blocks in content/blocks/NAME.md (NAME.<lang>.md in other languages)
   data/NAME.json                     global data
   i18n/<lang>.yaml                   short strings
+  static/media/                      images uploaded in the editor (WebP, one file per size)
   static/cms.js, static/cms-engine.js   the cmsfree editor (this repo's dist/)
 ```
 
@@ -37,6 +38,8 @@ See [docs/ELEVENTY.md](docs/ELEVENTY.md) for the format, the templates and the e
 ## Storage
 
 While you are editing, your content is stored in the browser (OPFS) and synced with the GitHub repo. **↑ Push** makes one commit; your site's build deploys it. **↓ Pull** brings in newer commits. To get the files out without GitHub, use **Download .zip** in the settings (⚙): the site files as they are in the browser, unpublished edits included. **⤓** in the bar downloads the built site instead (the HTML pages plus `static/` from GitHub).
+
+Images: the **Images** panel uploads, replaces and deletes images (Chrome, Edge and Firefox; Safari cannot make WebP files, so the panel is hidden there). Each upload is resized in the browser to the sizes in `cmsfree.json` and saved as WebP, without metadata; `{% cms_image "name" %}` renders it with `srcset`, and its pencil replaces it.
 
 Pages and posts: double-click a title or body, or use ✎ on a page or list item. A list of pages gets **＋ New** and **🗑** per item; the **Pages** panel lists every page.
 

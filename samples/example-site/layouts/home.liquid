@@ -23,7 +23,7 @@
     </section>
 
     <section id="about" class="about">
-      <img src="{{ "/images/about-team.svg" | rel }}" alt="" width="700" height="420" loading="lazy">
+      {% cms_image "about-team", "", "md", "(max-width: 760px) 100vw, 50vw" %}
       <div>{% cms_block "ABOUT.md" %}</div>
     </section>
 

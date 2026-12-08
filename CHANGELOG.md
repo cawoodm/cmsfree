@@ -1,5 +1,14 @@
 # Changelog
 
+## 6.3.0 (2026-12-08)
+
+- **Images.** The bar's **Images** panel uploads (file picker, drag and drop, paste), replaces and deletes images. Uploads are resized in the browser to the sizes in `cmsfree.json` (`images.sizes`, default sm 480, md 960, lg 1600 px; `{ "w", "h" }` crops) and saved as WebP (`static/media/<name>-<size>.webp`), never enlarged, EXIF orientation applied, metadata dropped. SVG uploads are sanitised and kept. No library: the browser's own encoder, so the panel shows in Chrome, Edge and Firefox and is hidden in Safari (which cannot encode WebP).
+- `{% cms_image "name", "alt", "size", "sizes" %}` renders `<img>` with `srcset`, `width`/`height` and `?v=<version>`; its pencil replaces the image. `{{ name | cms_img: "lg" }}` gives a URL. `/media/` images in Markdown are made relative to the page.
+- `static/media/` is pulled, published (binary blobs), in the source .zip and in ⤓. Unpublished images show in the editor from the browser.
+- Block and page editors: **Image…** inserts a Markdown image; a page with an `image:` field gets **Choose…**.
+- The example site shows its team picture with `cms_image`.
+- `cms.js` grows from 36 to 42 KB gzip.
+
 ## 6.2.0 (2026-12-03)
 
 - Settings are stored per site folder (the folder cms.js loads from), so several sites on one origin, such as the samples in one repo on github.io, keep their own repo and Site folder. Settings under the old key are still read.

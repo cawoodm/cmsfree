@@ -1,10 +1,12 @@
 // Page files (content/**/*.{md,liquid,html}): the page editor dialog (front-matter fields + body), the Pages panel (list, new, delete)
 // and page creation / deletion. The page behind a dialog is the preview: after each change the site is rendered again (the callbacks
 // come from page.ts), so this module never touches the DOM of the page.
-import { model, state } from './state'
+import { media, model, state } from './state'
 import { getField, isPageFile, setField, slugify, splitFrontMatter } from './format'
 import { dialog, setStatus } from './chrome'
 import { changedFiles, deleteFile, setFile, updateStatus } from './store'
+import { insertAtCursor, markdownImage, openMediaPanel } from './media'
+import { canEncodeWebp } from './image'
 
 // What page.ts hands in: render again after a file changed, and show a page of the site (it may not be deployed yet).
 export interface PageHooks {
@@ -37,18 +39,39 @@ export function openPageEditor(path: string, focus: string | null, onChange: Pag
     <label class="cms-check"><input type="checkbox" class="cms-draft" /> Draft</label>
     <label>Body<textarea spellcheck="true"></textarea></label>
     <div class="cms-row">
+      <button type="button" class="cms-btn cms-insert-image">Image…</button>
       <button type="button" class="cms-btn cms-cancel">Cancel</button>
       <button type="button" class="cms-btn cms-primary cms-ok">OK</button>
     </div>`
   ;(d.querySelector('h2') as HTMLElement).textContent = path
   const inputs = new Map<string, HTMLInputElement>()
   const box = d.querySelector('.cms-fields') as HTMLElement
-  for (const f of FIELDS) {
+  // The image field only where the page has one (front matter `image:`, the name of an image: {{ page.image | cms_img }}).
+  const imageField = getField(original, 'image') !== undefined
+  for (const f of imageField ? [...FIELDS, { name: 'image', label: 'Image' }] : FIELDS) {
     const label = document.createElement('label')
     label.textContent = f.label
     const input = document.createElement('input')
     input.value = getField(original, f.name) ?? ''
-    label.append(input)
+    if (f.name === 'image') {
+      const wrap = document.createElement('span')
+      wrap.className = 'cms-field'
+      const choose = document.createElement('button')
+      choose.type = 'button'
+      choose.className = 'cms-btn'
+      choose.textContent = 'Choose…'
+      choose.addEventListener(
+        'click',
+        () =>
+          void openMediaPanel({ onChange: () => onChange(path) }, true).then((name) => {
+            if (!name) return
+            input.value = name
+            input.dispatchEvent(new Event('input'))
+          }),
+      )
+      wrap.append(input, choose)
+      label.append(wrap)
+    } else label.append(input)
     box.append(label)
     inputs.set(f.name, input)
   }
@@ -57,6 +80,10 @@ export function openPageEditor(path: string, focus: string | null, onChange: Pag
   draft.checked = wasDraft
   const area = d.querySelector('textarea') as HTMLTextAreaElement
   area.value = lf(body)
+  const insert = d.querySelector('.cms-insert-image') as HTMLButtonElement
+  insert.hidden = true
+  void canEncodeWebp().then((ok) => (insert.hidden = !ok && !media.size))
+  insert.addEventListener('click', () => void openMediaPanel({ onChange: () => onChange(path) }, true).then((n) => n && insertAtCursor(area, markdownImage(n))))
 
   // The file text the dialog stands for: the original with the changed fields and body put in.
   const compose = (): string => {

@@ -26,12 +26,16 @@ export interface Meta {
 export interface ChangedFile {
   path: string
   text: string
+  bytes?: Uint8Array // a media file (static/media/): its content instead of `text`
   sha: string
   deleted?: boolean
 }
 
 // site path ("content/index.md", "content/blocks/HERO.md", "layouts/home.liquid", "i18n/en.yaml", "cmsfree.json") -> raw file text
 export const model = new Map<string, string>()
+
+// media path ("static/media/team-photo-md.webp") -> file bytes. Images live next to the text model: they are pulled, saved and published like it.
+export const media = new Map<string, Uint8Array>()
 
 export const state = {
   root: null as FileSystemDirectoryHandle | null, // OPFS site folder

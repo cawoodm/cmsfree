@@ -19,11 +19,31 @@ content/blocks/NAME.md           block, default language (not a page)
 content/blocks/NAME.<lang>.md    block in another language
 data/NAME.json                   global data `NAME`
 i18n/<lang>.yaml                 strings, one "key: text" line each
+static/media/*                   images uploaded in the editor: <name>-<size>.webp per size (served at /media/)
 static/**                        copied as is (CSS, images, fonts, JS, cms.js, cms-engine.js)
 ```
 
-`cmsfree.json`: `languages` (list; omit for one language), `defaultLang` (default: first language, else `en`); every key is
-also available to templates as `site` (`{{ site.title }}`).
+`cmsfree.json`: `languages` (list; omit for one language), `defaultLang` (default: first language, else `en`), `images` (below);
+every key is also available to templates as `site` (`{{ site.title }}`).
+
+## Images
+
+```json
+"images": { "sizes": { "sm": 480, "md": 960, "lg": 1600, "thumb": { "w": 400, "h": 400 } }, "quality": 0.82, "maxInputMB": 25 }
+```
+
+All keys are optional; the default sizes are sm 480, md 960 and lg 1600 px wide. An upload `Team Photo.jpg` becomes the image
+`team-photo`: `static/media/team-photo-sm.webp`, `-md.webp`, `-lg.webp`. A number is a maximum width; `{ "w", "h" }` crops to
+exactly that box (centred). Images are never enlarged: a size wider than the original is made once, at the original width. The
+EXIF orientation is applied and all metadata (camera, location) is dropped. An SVG upload is kept as one `<name>.svg` without
+scripts or external references. Other files in `static/media/` (PNG, JPEG, …) are images of their own, named after the file.
+
+The editor makes the files in the browser with its built-in WebP encoder: Chrome, Edge and Firefox. Safari cannot encode WebP,
+so there the Images panel and the image pencils are hidden (images still pull, render and publish).
+
+Replace keeps the name and the paths. `cms_image` and `cms_img` add `?v=<first 8 digits of the git blob SHA>`, so a replaced image
+is not served from a cache. A Markdown image (`![](/media/team-photo-md.webp)`) in a block or page body is made relative to the page
+and versioned the same way.
 
 ## Templates (Liquid)
 
@@ -35,6 +55,8 @@ also available to templates as `site` (`{{ site.title }}`).
 | `{% cms_page content %}` | the page body, with markers keyed by the page file (`content/posts/x.md`): the pencil opens the page editor |
 | `{% cms_field page "title" %}` | a front-matter field of a page (a collection item or the current `page`), escaped, with markers (`content/posts/x.md#title`): double-click opens the page editor |
 | `{% cms_list "posts" %}` … `{% cms_end %}` | marks a list of pages (folder `content/posts/`, `""` = `content/`) around the loop that renders its items. The editor adds ＋ New to the list and ✎ and 🗑 to each item (the first page key inside the item is its file) |
+| `{% cms_image "team-photo", "Alt text", "md", "(max-width: 600px) 100vw, 50vw" %}` | `<img>` of an image: `src` in the size (else the next wider one), `srcset` over its width sizes, `sizes` (default: the width of `src`), `width`/`height`, `loading="lazy"`, with markers (`image:team-photo`): the pencil replaces the image. Size and sizes are optional; a crop size gives just that file. A missing image renders an empty `<img data-cms-missing>` (in the editor a dashed box whose pencil uploads it) |
+| `{{ page.image \| cms_img: "lg" }}` | the URL of an image (by name) in a size, relative to the page and versioned: front matter, `og:image` |
 | `{{ "key" \| t }}` | the string, escaped, no markers: attributes, `<title>` |
 | `{{ "/css/site.css" \| rel }}` | a site-root path made relative to the page, so the site works from a subfolder |
 | `{{ lang }}` | the page language: front matter `lang`, a pagination alias `lang`, else `defaultLang` |
@@ -63,9 +85,13 @@ Every page goes to `<outDir>/<url>/index.html`, then `static/` is copied. A site
 
 ## Editor
 
-- `cms.js` stays small (36 KB gzip). In edit mode it imports `cms-engine.js` (Eleventy + Liquid + Markdown, about 290 KB gzip)
+- `cms.js` stays small (42 KB gzip). In edit mode it imports `cms-engine.js` (Eleventy + Liquid + Markdown, about 290 KB gzip)
   from the folder `cms.js` was loaded from. Sites copy both into `static/`.
-- Pull/push take every source file (pages, layouts, data, blocks, strings, `cmsfree.json`; not `static/`).
+- Pull/push take every source file (pages, layouts, data, blocks, strings, `cmsfree.json`) and the images in `static/media/`; not the rest of `static/`.
+- Images: the bar's **Images** panel (upload by file picker, drag and drop or paste; Copy a `cms_image` reference; Replace; Delete with
+  a warning that names the files using the image, Undo while the editor is open). In the block editor and the page editor **Image…**
+  inserts `![](/media/<name>-<size>.webp)` (the middle size); a page with an `image:` front-matter field gets **Choose…** for it.
+  Images that are not published yet are shown from the browser (`blob:` URLs for every `/media/` URL in the rendered page).
 - On load and after every edit: build the whole site in memory (first build about 50-300 ms, then 10-60 ms), pick the page for the
   current URL, swap the `<body>` (cmsfree's bar, pencils and dialogs stay), update `<title>` and `<html lang>`, bind again.
 - The page language comes from the rendered `<html lang>`, so it is right on every page of a multi-page, multilingual site.

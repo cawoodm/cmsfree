@@ -27,7 +27,7 @@ export function renderItems(markdown: string): string {
 // Keys and markers
 // ---------------------------------------------------------------------------
 // A key is "NAME.md", "NAME.md:items", an i18n string key ("menu_home"), a page key ("content/posts/x.md" = the page body, "content/posts/x.md#title" =
-// a front-matter field), a list key ("content/posts/", root "content/") or "page:<file>" (a whole source file, edited as text).
+// a front-matter field), a list key ("content/posts/", root "content/"), "image:<name>" (an image) or "page:<file>" (a whole source file, edited as text).
 export function splitKey(key: string): { name: string; items: boolean } {
   const m = /^(.*?)(:items)?$/.exec(key)!
   return { name: m[1], items: !!m[2] }
@@ -50,6 +50,11 @@ export function splitPageKey(key: string): { path: string; field: string | null 
 
 export function isBlockKey(key: string): boolean {
   return !isPageKey(key) && splitKey(key).name.endsWith('.md')
+}
+
+// An image key, "image:team-photo" (from cms_image): the pencil replaces the image.
+export function isImageKey(key: string): boolean {
+  return key.startsWith('image:')
 }
 
 // The key of an opening marker comment (its text, without <!-- -->), or null.
@@ -178,10 +183,12 @@ export function slugify(title: string): string {
 export const isPageFile = (p: string) => /^content\/.+\.(md|liquid|html)$/.test(p) && !p.startsWith('content/blocks/')
 
 // The site: files the editor loads, edits, pulls and publishes (paths relative to the site root; see docs/ELEVENTY.md). It renders the whole
-// site in the browser, so it needs every source file: pages, layouts, data, blocks, strings and the settings. static/ is never loaded.
+// site in the browser, so it needs every source file: pages, layouts, data, blocks, strings and the settings. static/ is not loaded, except the images in
+// static/media/ (isMediaPath, binary, kept apart from the text files).
 // cmsfree.json marks a site and holds its settings.
 export const SITE_CONFIG = 'cmsfree.json'
-export const isSitePath = (p: string) => p === SITE_CONFIG || /^content\/.+\.(md|liquid|html|json)$/.test(p) || /^layouts\/.+\.(liquid|html)$/.test(p) || /^data\/[^/]+\.json$/.test(p) || /^i18n\/[^/]+\.ya?ml$/.test(p)
+export const isSitePath = (p: string) =>
+  p === SITE_CONFIG || /^content\/.+\.(md|liquid|html|json)$/.test(p) || /^layouts\/.+\.(liquid|html)$/.test(p) || /^data\/[^/]+\.json$/.test(p) || /^i18n\/[^/]+\.ya?ml$/.test(p)
 // The folders and files a pull replaces.
 export const SITE_ROOTS = ['content', 'i18n', 'layouts', 'data', SITE_CONFIG]
 
@@ -190,13 +197,127 @@ export function blockFile(name: string, lang: string, defaultLang: string): stri
   return lang === defaultLang ? `content/blocks/${name}` : `content/blocks/${name.replace(/\.md$/, '')}.${lang}.md`
 }
 
-// Git blob SHA-1: sha1("blob " + byteLength + "\0" + utf8 bytes), as hex.
-export async function blobSha(text: string): Promise<string> {
-  const body = new TextEncoder().encode(text)
+// Git blob SHA-1: sha1("blob " + byteLength + "\0" + bytes), as hex. Text is UTF-8 encoded.
+export async function blobSha(content: string | Uint8Array): Promise<string> {
+  const body = typeof content === 'string' ? new TextEncoder().encode(content) : content
   const head = new TextEncoder().encode(`blob ${body.length}\0`)
   const all = new Uint8Array(head.length + body.length)
   all.set(head)
   all.set(body, head.length)
   const digest = await crypto.subtle.digest('SHA-1', all)
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+// ---------------------------------------------------------------------------
+// Images: static/media/ (binary files, pulled and published with the site files, served at /media/)
+// ---------------------------------------------------------------------------
+export const MEDIA_DIR = 'static/media'
+export const isMediaPath = (p: string) => /^static\/media\/[^/]+\.(webp|avif|png|jpe?g|gif|svg)$/i.test(p)
+// Site URL of a media file: static/media/x.webp -> /media/x.webp
+export const mediaUrl = (p: string) => p.slice('static'.length)
+
+// A size an upload is resized to: max width `w`, or with `h` a crop to exactly w × h (cover, centred).
+export interface ImageSize {
+  name: string
+  w: number
+  h?: number
+}
+export interface ImageConfig {
+  quality: number // WebP quality 0..1
+  sizes: ImageSize[] // smallest first
+  maxInputMB: number
+}
+// Width, height and a version (the first 8 hex digits of the git blob SHA) of each media file: what templates need for <img>.
+export interface MediaInfo {
+  w: number
+  h: number
+  v: string
+}
+
+export const DEFAULT_IMAGE_SIZES: Record<string, number> = { sm: 480, md: 960, lg: 1600 }
+
+// `images` of cmsfree.json: { "quality": 0.82, "sizes": { "sm": 480, "thumb": { "w": 400, "h": 400 } }, "maxInputMB": 25 }.
+export function imageConfig(siteText: string | undefined): ImageConfig {
+  let raw: any = {}
+  try {
+    raw = JSON.parse(siteText ?? '{}').images ?? {}
+  } catch {
+    /* defaults */
+  }
+  const sizes: ImageSize[] = []
+  for (const [name, v] of Object.entries((raw.sizes && typeof raw.sizes === 'object' ? raw.sizes : DEFAULT_IMAGE_SIZES) as Record<string, unknown>)) {
+    if (!/^[a-z0-9]+$/i.test(name)) continue
+    if (typeof v === 'number' && v > 0) sizes.push({ name, w: Math.round(v) })
+    else if (v && typeof v === 'object' && Number((v as any).w) > 0)
+      sizes.push({ name, w: Math.round(Number((v as any).w)), ...(Number((v as any).h) > 0 ? { h: Math.round(Number((v as any).h)) } : {}) })
+  }
+  if (!sizes.length) for (const [name, w] of Object.entries(DEFAULT_IMAGE_SIZES)) sizes.push({ name, w })
+  sizes.sort((a, b) => a.w - b.w)
+  const quality = Number(raw.quality)
+  const maxInputMB = Number(raw.maxInputMB)
+  return { quality: quality > 0 && quality <= 1 ? quality : 0.82, sizes, maxInputMB: maxInputMB > 0 ? maxInputMB : 25 }
+}
+
+// static/media/team-photo-md.webp -> { name: "team-photo", size: "md" } when md is a configured size; any other file is an image of its own
+// (name = file name without extension, size null).
+export function mediaName(path: string, sizes: ImageSize[]): { name: string; size: string | null } {
+  const file = path.slice(path.lastIndexOf('/') + 1)
+  const m = /^(.+)-([a-z0-9]+)\.webp$/i.exec(file)
+  if (m && sizes.some((s) => s.name === m[2])) return { name: m[1], size: m[2] }
+  return { name: file.replace(/\.[^.]+$/, ''), size: null }
+}
+
+// The images in a set of media paths: name -> its files, in the order of the configured sizes.
+export function mediaImages(paths: Iterable<string>, sizes: ImageSize[]): Map<string, { size: string | null; path: string }[]> {
+  const out = new Map<string, { size: string | null; path: string }[]>()
+  for (const path of paths) {
+    if (!isMediaPath(path)) continue
+    const { name, size } = mediaName(path, sizes)
+    out.set(name, [...(out.get(name) ?? []), { size, path }])
+  }
+  const order = (s: string | null) => (s === null ? -1 : sizes.findIndex((x) => x.name === s))
+  for (const list of out.values()) list.sort((a, b) => order(a.size) - order(b.size))
+  return new Map([...out].sort(([a], [b]) => a.localeCompare(b)))
+}
+
+// Pixel size from the file header (PNG, GIF, JPEG, WebP, SVG width/height or viewBox); null if unknown.
+export function imageSize(b: Uint8Array): { w: number; h: number } | null {
+  const ascii = (at: number, n: number) => String.fromCharCode(...b.subarray(at, at + n))
+  const u16be = (at: number) => (b[at] << 8) | b[at + 1]
+  const u32be = (at: number) => ((b[at] << 24) | (b[at + 1] << 16) | (b[at + 2] << 8) | b[at + 3]) >>> 0
+  if (b.length >= 24 && b[0] === 0x89 && ascii(1, 3) === 'PNG') return { w: u32be(16), h: u32be(20) }
+  if (b.length >= 10 && ascii(0, 3) === 'GIF') return { w: b[6] | (b[7] << 8), h: b[8] | (b[9] << 8) }
+  if (b.length >= 30 && ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP') {
+    const kind = ascii(12, 4)
+    if (kind === 'VP8 ') return { w: (b[26] | (b[27] << 8)) & 0x3fff, h: (b[28] | (b[29] << 8)) & 0x3fff }
+    if (kind === 'VP8L') return { w: 1 + (((b[22] & 0x3f) << 8) | b[21]), h: 1 + (((b[24] & 0x0f) << 10) | (b[23] << 2) | ((b[22] & 0xc0) >> 6)) }
+    if (kind === 'VP8X') return { w: 1 + (b[24] | (b[25] << 8) | (b[26] << 16)), h: 1 + (b[27] | (b[28] << 8) | (b[29] << 16)) }
+    return null
+  }
+  if (b.length >= 4 && b[0] === 0xff && b[1] === 0xd8) {
+    // Walk the segments to the first SOFn (C0-CF, except C4 DHT, C8 JPG, CC DAC).
+    let i = 2
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) return null
+      const marker = b[i + 1]
+      if (marker === 0xff) {
+        i++
+        continue
+      }
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) return { w: u16be(i + 7), h: u16be(i + 5) }
+      i += 2 + u16be(i + 2)
+    }
+    return null
+  }
+  const head = new TextDecoder().decode(b.subarray(0, 4096))
+  const svg = /<svg\b[^>]*>/i.exec(head)?.[0]
+  if (svg) {
+    const attr = (n: string) => new RegExp(`\\s${n}\\s*=\\s*["']\\s*([\\d.]+)(px)?\\s*["']`, 'i').exec(svg)
+    const w = attr('width')
+    const h = attr('height')
+    if (w && h) return { w: Math.round(+w[1]), h: Math.round(+h[1]) }
+    const vb = /\sviewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(svg)
+    if (vb) return { w: Math.round(+vb[1]), h: Math.round(+vb[2]) }
+  }
+  return null
 }

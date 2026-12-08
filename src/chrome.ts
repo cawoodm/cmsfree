@@ -79,6 +79,22 @@ const CSS = `
 .cms-dialog.cms-about .cms-version{font-size:12px}
 .cms-dialog.cms-about a{color:#3b82f6}
 .cms-dialog.cms-about .cms-row{justify-content:center}
+.cms-dialog .cms-insert-image{margin-right:auto}
+img[data-cms-missing]{display:inline-block;min-width:160px;min-height:100px;background:#eef0f3;outline:2px dashed #c3c9d0;outline-offset:-2px}
+.cms-dialog .cms-drop{margin:0 0 12px;padding:14px;border:2px dashed #c3c9d0;border-radius:8px;text-align:center;color:#59626d}
+.cms-dialog .cms-drop.cms-over{border-color:#3b82f6;background:#eff6ff}
+.cms-dialog .cms-drop .cms-btn{margin-left:4px}
+.cms-dialog .cms-media{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.cms-dialog .cms-card{display:flex;flex-direction:column;gap:4px;min-width:0;padding:6px;border:1px solid #e3e6ea;border-radius:8px;font-size:12px}
+.cms-dialog .cms-card img{width:100%;height:100px;object-fit:contain;border-radius:4px;background:repeating-conic-gradient(#f1f2f4 0 25%,#fff 0 50%) 0 0/16px 16px}
+.cms-dialog .cms-card .cms-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cms-dialog .cms-card small{color:#59626d}
+.cms-dialog .cms-card-row{display:flex;flex-wrap:wrap;gap:4px}
+.cms-dialog .cms-card-row .cms-btn{padding:3px 8px;font-size:12px}
+.cms-dialog .cms-card.cms-pickable{cursor:pointer}
+.cms-dialog .cms-card.cms-pickable:hover{border-color:#3b82f6;background:#eff6ff}
+.cms-dialog img.cms-preview{display:block;max-width:100%;max-height:50vh;margin:0 auto 10px;border-radius:6px}
+.cms-dialog img.cms-preview[hidden]{display:none}
 `
 
 export function injectStyles(): void {
@@ -140,7 +156,7 @@ export function isReturningEditor(): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Top edit bar:  [ status ] [ transient actions ] ........ [ Pages ] [ Texts ] [ ↓ ] [ ↑ ] [ ⤓ ] [ ⚙ ] [ ? ] [ × ]
+// Top edit bar:  [ status ] [ transient actions ] ........ [ Pages ] [ Images ] [ Texts ] [ ↓ ] [ ↑ ] [ ⤓ ] [ ⚙ ] [ ? ] [ × ]
 // ↓ pulls from GitHub, ↑ pushes (publishes); both only in browser mode. ⤓ downloads the built site as a .zip.
 // ---------------------------------------------------------------------------
 export const barActions = {
@@ -149,6 +165,7 @@ export const barActions = {
   onDownloadSite: () => {},
   onTexts: () => {},
   onPages: () => {},
+  onMedia: () => {},
   onSettings: () => {},
 }
 
@@ -204,6 +221,7 @@ export function ensureBar(): HTMLElement {
   const spacer = document.createElement('span')
   spacer.className = 'cms-spacer'
   const pagesBtn = button('Pages', 'cms-pages', () => barActions.onPages(), 'Pages: list, edit, view, create and delete')
+  const mediaBtn = button('Images', 'cms-media-btn', () => barActions.onMedia(), 'Images: upload, replace and delete')
   const texts = button('Texts', 'cms-texts', () => barActions.onTexts())
   const pull = button('↓', 'cms-pull cms-icon', () => barActions.onPull(), 'Pull: get the latest changes from GitHub')
   const publish = button('↑', 'cms-publish cms-icon cms-primary', () => barActions.onPublish(), 'Push: publish your changes to GitHub')
@@ -215,8 +233,8 @@ export function ensureBar(): HTMLElement {
   copy.style.display = 'none'
   const help = button('?', 'cms-help cms-icon', showAbout, 'About cmsfree')
   const done = button('×', 'cms-done cms-icon', exitEditMode, 'Exit edit mode')
-  for (const b of [pagesBtn, texts, pull, publish, site]) b.style.display = 'none'
-  bar.append(msg, copy, actions, spacer, pagesBtn, texts, pull, publish, site, gear, help, done)
+  for (const b of [pagesBtn, mediaBtn, texts, pull, publish, site]) b.style.display = 'none'
+  bar.append(msg, copy, actions, spacer, pagesBtn, mediaBtn, texts, pull, publish, site, gear, help, done)
   document.body.prepend(bar)
   document.body.style.paddingTop = `${BAR_HEIGHT}px` // push the page down below the fixed bar
   return bar
@@ -235,13 +253,14 @@ export function setStatus(message: string, ...actions: BarAction[]): void {
 }
 
 // `publish` shows or hides both ↓ and ↑ (browser mode only). `remoteChanged` highlights ↓.
-export function setButtons(b: { texts?: boolean; publish?: boolean; publishEnabled?: boolean; download?: boolean; gear?: boolean; remoteChanged?: boolean }): void {
+export function setButtons(b: { texts?: boolean; media?: boolean; publish?: boolean; publishEnabled?: boolean; download?: boolean; gear?: boolean; remoteChanged?: boolean }): void {
   const bar = ensureBar()
   const set = (sel: string, show: boolean | undefined) => {
     if (show !== undefined) (bar.querySelector(sel) as HTMLElement).style.display = show ? '' : 'none'
   }
   set('.cms-pages', b.texts)
   set('.cms-texts', b.texts)
+  set('.cms-media-btn', b.media)
   set('.cms-pull', b.publish)
   set('.cms-publish', b.publish)
   set('.cms-download-site', b.download)

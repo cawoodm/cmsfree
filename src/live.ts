@@ -1,9 +1,10 @@
 // Live rendering for Eleventy-format sites (proof of concept): renders the whole site from the in-memory model with
 // Eleventy in the browser and swaps the current page's <body> for the result, so every edit (blocks, strings, page files,
 // layouts) shows at once, exactly as the site's build will render it.
-import { model } from './state'
+import { media, model } from './state'
 import { setStatus } from './chrome'
-import { updateStatus } from './store'
+import { mediaInfo, updateStatus } from './store'
+import type { MediaInfo } from './format'
 import { saveBuild } from './build'
 
 declare const __CMSFREE_ENGINE_DEV__: string
@@ -13,7 +14,7 @@ interface BuiltPage {
   inputPath: string
   content: string
 }
-type Engine = { buildSite(files: Record<string, string>): Promise<BuiltPage[]> }
+type Engine = { buildSite(files: Record<string, string>, media: Record<string, MediaInfo>): Promise<BuiltPage[]> }
 
 // cms.js's own URL, read while the script runs: dist/cms-engine.js sits next to it.
 const scriptSrc = (document.currentScript as HTMLScriptElement | null)?.src || ''
@@ -89,7 +90,7 @@ async function renderOnce(): Promise<boolean> {
   const t = performance.now()
   try {
     const { buildSite } = await loadEngine()
-    pages = await buildSite(Object.fromEntries(model))
+    pages = await buildSite(Object.fromEntries(model), await mediaInfo())
     buildOk = true
     saveBuild(pages)
   } catch (err) {
@@ -125,10 +126,60 @@ async function renderOnce(): Promise<boolean> {
   for (const a of [...document.body.attributes]) if (a.name !== 'style') document.body.removeAttribute(a.name)
   for (const a of [...doc.body.attributes]) if (a.name !== 'style') document.body.setAttribute(a.name, a.value)
   document.body.append(...doc.body.childNodes)
+  showLocalMedia(document.body)
   if (lastError) {
     lastError = ''
     void updateStatus()
   }
   console.debug(`cmsfree: rendered ${pages.length} pages in ${Math.round(performance.now() - t)} ms`)
   return true
+}
+
+// ---------------------------------------------------------------------------
+// Images from this browser: an upload is not on the server until it is published and built, so every image URL that points at
+// /media/<file> is shown from the local copy (a blob: URL, made once per file content).
+// ---------------------------------------------------------------------------
+const blobs = new Map<string, { bytes: Uint8Array; url: string }>()
+const MIME: Record<string, string> = { svg: 'image/svg+xml', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif' }
+
+// The blob: URL of a media file, or null when there is no such file here.
+export function mediaBlobUrl(path: string): string | null {
+  const bytes = media.get(path)
+  const cached = blobs.get(path)
+  if (cached && cached.bytes !== bytes) {
+    URL.revokeObjectURL(cached.url)
+    blobs.delete(path)
+  }
+  if (!bytes) return null
+  if (cached?.bytes === bytes) return cached.url
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: MIME[path.slice(path.lastIndexOf('.') + 1).toLowerCase()] ?? '' }))
+  blobs.set(path, { bytes, url })
+  return url
+}
+
+// The local file behind an image URL ("../media/x-md.webp?v=1a2b3c4d" -> static/media/x-md.webp), or null.
+function localOf(url: string): string | null {
+  try {
+    const m = /\/media\/([^/]+)$/.exec(new URL(url, document.baseURI).pathname)
+    return m ? `static/media/${decodeURIComponent(m[1])}` : null
+  } catch {
+    return null
+  }
+}
+
+function showLocalMedia(root: ParentNode): void {
+  const swap = (url: string) => {
+    const p = localOf(url)
+    return (p && mediaBlobUrl(p)) || url
+  }
+  for (const el of root.querySelectorAll<HTMLImageElement | HTMLSourceElement>('img[src], source[src]')) el.setAttribute('src', swap(el.getAttribute('src')!))
+  for (const el of root.querySelectorAll('img[srcset], source[srcset]'))
+    el.setAttribute(
+      'srcset',
+      el
+        .getAttribute('srcset')!
+        .split(',')
+        .map((part) => part.trim().replace(/^\S+/, swap))
+        .join(', '),
+    )
 }
